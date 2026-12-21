@@ -1,0 +1,960 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Compass,
+  FileImage,
+  Layers,
+  MapPin,
+  MessageCircle,
+  RotateCw,
+  Search,
+  Share2,
+  SlidersHorizontal,
+  Sun,
+  Sunset,
+} from 'lucide-react';
+import { PLOTS } from './data/layoutData';
+import { PROJECT_INFO } from './data/locationData';
+import type {
+  BlockRates,
+  ColorMode,
+  GraphicsMode,
+  LeadRecord,
+  LightingMode,
+  PlotBlock,
+  PlotEnriched,
+  PlotFacing,
+  PlotStatus,
+  ViewMode,
+} from './types';
+import {
+  BLOCK_META,
+  STATUS_META,
+  buildWhatsAppUrl,
+  formatLakhs,
+} from './utils/format';
+import { LayoutScene3D } from './components/LayoutScene3D';
+import { PlotDetailPanel } from './components/PlotDetailPanel';
+import { AmenitiesSection } from './components/AmenitiesSection';
+import { LocationSection } from './components/LocationSection';
+import { BrochureModal } from './components/BrochureModal';
+import { PromoterPanelModal } from './components/PromoterPanelModal';
+
+const STORAGE_STATUS_KEY = 'gt_p2_status_overrides_v2';
+const STORAGE_RATES_KEY = 'gt_p2_block_rates_v2';
+const STORAGE_LEADS_KEY = 'gt_p2_leads_v1';
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function App() {
+  const [statusOverrides, setStatusOverrides] = useState<Record<number, PlotStatus>>(
+    () => loadJson(STORAGE_STATUS_KEY, {})
+  );
+  const [blockRates, setBlockRates] = useState<BlockRates>(() =>
+    loadJson(STORAGE_RATES_KEY, PROJECT_INFO.defaultRates)
+  );
+  const [leads, setLeads] = useState<LeadRecord[]>(() =>
+    loadJson(STORAGE_LEADS_KEY, [])
+  );
+
+  // Filters
+  const [activeStatuses, setActiveStatuses] = useState<Set<PlotStatus>>(
+    () => new Set(['available', 'booked', 'sold'])
+  );
+  const [selectedBlock, setSelectedBlock] = useState<PlotBlock | 'ALL'>('ALL');
+  const [selectedFacing, setSelectedFacing] = useState<PlotFacing | 'ALL'>('ALL');
+  const [mainRoadOnly, setMainRoadOnly] = useState(false);
+  const [cornerOnly, setCornerOnly] = useState(false);
+  const [searchText, setSearchText] = useState('');
+
+  // Enriched plots combining base geometry + live status + live rate/price
+  const enrichedPlots: PlotEnriched[] = useMemo(() => {
+    return PLOTS.map((p) => {
+      const status = statusOverrides[p.id] ?? p.defaultStatus;
+      const ratePerSqFt = blockRates[p.block];
+      const totalPrice = Math.round(p.areaSqFt * ratePerSqFt);
+      return {
+        ...p,
+        status,
+        ratePerSqFt,
+        totalPrice,
+        areaCents: p.areaSqFt / 435.6,
+      };
+    });
+  }, [statusOverrides, blockRates]);
+
+  const maxPlotPrice = useMemo(
+    () => Math.ceil(Math.max(...enrichedPlots.map((p) => p.totalPrice)) / 100000) * 100000,
+    [enrichedPlots]
+  );
+  const [budgetCap, setBudgetCap] = useState<number>(maxPlotPrice);
+
+  useEffect(() => {
+    setBudgetCap((prev) => (prev > maxPlotPrice || prev === 0 ? maxPlotPrice : prev));
+  }, [maxPlotPrice]);
+
+  // 3D viewport controls
+  const [selectedPlotId, setSelectedPlotId] = useState<number | null>(() => {
+    if (typeof window !== 'undefined') {
+      const qp = new URLSearchParams(window.location.search).get('plot');
+      if (qp) {
+        const parsed = Number(qp);
+        if (PLOTS.some((p) => p.id === parsed)) return parsed;
+      }
+    }
+    return null;
+  });
+  const [viewMode, setViewMode] = useState<ViewMode>('aerial');
+  const [viewTrigger, setViewTrigger] = useState(0);
+  const [lightingMode, setLightingMode] = useState<LightingMode>('day');
+  const [colorMode, setColorMode] = useState<ColorMode>('status');
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [graphicsMode, setGraphicsMode] = useState<GraphicsMode>('auto');
+  const [showDreamHome, setShowDreamHome] = useState(false);
+  const [compassYaw, setCompassYaw] = useState(0);
+
+  // Modals & toast
+  const [brochureOpen, setBrochureOpen] = useState(false);
+  const [promoterOpen, setPromoterOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => {
+      setToast((cur) => (cur === msg ? null : cur));
+    }, 2400);
+  }, []);
+
+  // Sync URL query param when selecting a plot
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (selectedPlotId !== null) url.searchParams.set('plot', String(selectedPlotId));
+    else url.searchParams.delete('plot');
+    window.history.replaceState({}, '', url.toString());
+  }, [selectedPlotId]);
+
+  // Persist promoter state
+  useEffect(() => {
+    localStorage.setItem(STORAGE_STATUS_KEY, JSON.stringify(statusOverrides));
+  }, [statusOverrides]);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_RATES_KEY, JSON.stringify(blockRates));
+  }, [blockRates]);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_LEADS_KEY, JSON.stringify(leads));
+  }, [leads]);
+
+  // Reset Dream Home preview when switching away from plot
+  useEffect(() => {
+    if (selectedPlotId === null) setShowDreamHome(false);
+  }, [selectedPlotId]);
+
+  // Status counts (overall layout)
+  const counts = useMemo(() => {
+    let available = 0;
+    let booked = 0;
+    let sold = 0;
+    for (const p of enrichedPlots) {
+      if (p.status === 'available') available++;
+      else if (p.status === 'booked') booked++;
+      else sold++;
+    }
+    return { total: enrichedPlots.length, available, booked, sold };
+  }, [enrichedPlots]);
+
+  // Filtered plot IDs
+  const matchedIds = useMemo(() => {
+    const q = searchText.trim().replace('#', '');
+    const set = new Set<number>();
+    for (const p of enrichedPlots) {
+      if (!activeStatuses.has(p.status)) continue;
+      if (selectedBlock !== 'ALL' && p.block !== selectedBlock) continue;
+      if (selectedFacing !== 'ALL' && p.facing !== selectedFacing) continue;
+      if (mainRoadOnly && !p.isMainRoad) continue;
+      if (cornerOnly && !p.isCorner) continue;
+      if (p.totalPrice > budgetCap) continue;
+      if (q && !String(p.id).includes(q)) continue;
+      set.add(p.id);
+    }
+    return set;
+  }, [
+    enrichedPlots,
+    activeStatuses,
+    selectedBlock,
+    selectedFacing,
+    mainRoadOnly,
+    cornerOnly,
+    budgetCap,
+    searchText,
+  ]);
+
+  const availableMatchingPlots = useMemo(
+    () => enrichedPlots.filter((p) => p.status === 'available' && matchedIds.has(p.id)),
+    [enrichedPlots, matchedIds]
+  );
+
+  const selectedPlot = useMemo(
+    () => enrichedPlots.find((p) => p.id === selectedPlotId) ?? null,
+    [enrichedPlots, selectedPlotId]
+  );
+
+  const toggleStatusFilter = (st: PlotStatus) => {
+    setActiveStatuses((prev) => {
+      const next = new Set(prev);
+      if (next.has(st)) {
+        if (next.size === 1) return prev; // keep at least one selected
+        next.delete(st);
+      } else {
+        next.add(st);
+      }
+      return next;
+    });
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = Number(searchText.trim().replace('#', ''));
+    if (Number.isInteger(cleaned) && PLOTS.some((p) => p.id === cleaned)) {
+      setSelectedPlotId(cleaned);
+    } else {
+      showToast('Enter a valid plot number (1 – 176)');
+    }
+  };
+
+  const handleUpdateStatus = (id: number, status: PlotStatus) => {
+    setStatusOverrides((prev) => ({ ...prev, [id]: status }));
+    showToast(`Plot #${id} marked as ${STATUS_META[status].label}`);
+  };
+
+  const handleUpdateRate = (block: PlotBlock, rate: number) => {
+    setBlockRates((prev) => ({ ...prev, [block]: rate }));
+  };
+
+  const handleAddLead = (lead: Omit<LeadRecord, 'id' | 'createdAt'>) => {
+    const record: LeadRecord = {
+      ...lead,
+      id: `${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setLeads((prev) => [record, ...prev]);
+    showToast('Enquiry saved to Promoter Panel');
+  };
+
+  const handleResetDefaults = () => {
+    setStatusOverrides({});
+    setBlockRates(PROJECT_INFO.defaultRates);
+    showToast('Restored brochure statuses & rates');
+  };
+
+  const handleShare = async (plotId?: number) => {
+    const url = new URL(window.location.href);
+    if (plotId) url.searchParams.set('plot', String(plotId));
+    else url.searchParams.delete('plot');
+    const str = url.toString();
+    try {
+      await navigator.clipboard.writeText(str);
+      showToast(plotId ? `Copied link for Plot #${plotId}` : 'Copied layout link');
+    } catch {
+      showToast('Copy URL from browser address bar');
+    }
+  };
+
+  const triggerView = (mode: ViewMode) => {
+    setViewMode(mode);
+    setViewTrigger((c) => c + 1);
+    setAutoRotate(false);
+    if (mode !== 'aerial' || selectedPlotId === null) {
+      if (mode === 'entrance' || mode === 'top') setShowDreamHome(false);
+    }
+  };
+
+  const scrollToNearby = () => {
+    const el = document.getElementById('nearby');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const filtersModified =
+    activeStatuses.size < 3 ||
+    selectedBlock !== 'ALL' ||
+    selectedFacing !== 'ALL' ||
+    mainRoadOnly ||
+    cornerOnly ||
+    budgetCap < maxPlotPrice ||
+    searchText.trim().length > 0;
+
+  const resetFilters = () => {
+    setActiveStatuses(new Set(['available', 'booked', 'sold']));
+    setSelectedBlock('ALL');
+    setSelectedFacing('ALL');
+    setMainRoadOnly(false);
+    setCornerOnly(false);
+    setBudgetCap(maxPlotPrice);
+    setSearchText('');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f6f8fa] text-slate-900">
+      {/* Compact Sticky Header */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          {/* Brand */}
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-slate-800 bg-white shadow-sm">
+              <svg viewBox="0 0 40 40" className="h-8 w-8" fill="none">
+                <path
+                  d="M8 22L20 10L32 22"
+                  stroke="#5b6682"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M11 30H29"
+                  stroke="#15803d"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                />
+                <circle cx="20" cy="23" r="3" fill="#15803d" />
+              </svg>
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                  {PROJECT_INFO.brandName}{' '}
+                  <span className="text-emerald-700">{PROJECT_INFO.phase}</span>
+                </h1>
+                <span className="hidden rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 sm:inline-flex">
+                  {PROJECT_INFO.dtcpNumber}
+                </span>
+                <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 md:inline-flex">
+                  {PROJECT_INFO.reraStatus}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600">
+                {PROJECT_INFO.locationShort} · GST Road (NH-32) ·{' '}
+                <span className="text-slate-500">உங்கள் கனவு மனை</span>
+              </p>
+            </div>
+          </div>
+
+          {/* KPI Pills (Exact Manai3D strip) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-xs">
+              <strong className="font-display text-sm font-extrabold text-slate-900">
+                {counts.total}
+              </strong>
+              <span className="text-slate-500">Total</span>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <strong className="font-display text-sm font-extrabold text-emerald-900">
+                {counts.available}
+              </strong>
+              <span className="hidden text-emerald-800 sm:inline">Available</span>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs">
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
+              <strong className="font-display text-sm font-extrabold text-amber-900">
+                {counts.booked}
+              </strong>
+              <span className="hidden text-amber-800 sm:inline">Booked</span>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs">
+              <span className="h-2 w-2 rounded-full bg-slate-500" />
+              <strong className="font-display text-sm font-extrabold text-slate-800">
+                {counts.sold}
+              </strong>
+              <span className="hidden text-slate-600 sm:inline">Sold</span>
+            </div>
+
+            <div className="ml-1 flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setBrochureOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                title="View Growth Town Phase 2 brochure"
+              >
+                <FileImage className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Brochure</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleShare()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                title="Copy shareable link"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Share</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPromoterOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Promoter</span>
+                {leads.length > 0 && (
+                  <span className="rounded-full bg-emerald-500 px-1.5 text-[10px] font-bold text-white">
+                    {leads.length}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6">
+        {/* Filter Bar (Exact Manai3D Controls) */}
+        <section className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm">
+          {/* Status filter pills */}
+          <div className="flex items-center gap-1.5">
+            {(['available', 'booked', 'sold'] as PlotStatus[]).map((st) => {
+              const active = activeStatuses.has(st);
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => toggleStatusFilter(st)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                    active
+                      ? STATUS_META[st].activeClass
+                      : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${active ? 'bg-white/90' : STATUS_META[st].dotClass}`}
+                  />
+                  {STATUS_META[st].label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hidden h-5 w-px bg-slate-200 md:block" />
+
+          {/* Block filter */}
+          <select
+            aria-label="Filter by block"
+            value={selectedBlock}
+            onChange={(e) => setSelectedBlock(e.target.value as PlotBlock | 'ALL')}
+            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-100 focus:border-emerald-500"
+          >
+            <option value="ALL">All blocks</option>
+            <option value="PREMIUM">Premium Plots</option>
+            <option value="A-BLOCK">A-Block</option>
+            <option value="B-BLOCK">B-Block</option>
+            <option value="C-BLOCK">C-Block</option>
+          </select>
+
+          {/* Facing filter */}
+          <select
+            aria-label="Filter by facing"
+            value={selectedFacing}
+            onChange={(e) => setSelectedFacing(e.target.value as PlotFacing | 'ALL')}
+            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-100 focus:border-emerald-500"
+          >
+            <option value="ALL">All facings</option>
+            <option value="North">North facing</option>
+            <option value="South">South facing</option>
+            <option value="East">East facing</option>
+            <option value="West">West facing</option>
+          </select>
+
+          {/* Road & Corner pills */}
+          <button
+            type="button"
+            onClick={() => setMainRoadOnly((v) => !v)}
+            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              mainRoadOnly
+                ? 'border-indigo-600 bg-indigo-600 text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            Main road only
+          </button>
+          <button
+            type="button"
+            onClick={() => setCornerOnly((v) => !v)}
+            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              cornerOnly
+                ? 'border-amber-600 bg-amber-600 text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            Corner plots
+          </button>
+
+          {/* Budget Slider */}
+          <label className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700">
+            <span className="whitespace-nowrap font-medium">
+              Budget <strong className="text-emerald-800">up to {formatLakhs(budgetCap)}</strong>
+            </span>
+            <input
+              type="range"
+              min={1000000}
+              max={maxPlotPrice}
+              step={50000}
+              value={budgetCap}
+              onChange={(e) => setBudgetCap(Number(e.target.value))}
+              className="w-20 accent-emerald-600 sm:w-28"
+            />
+          </label>
+
+          {/* Quick Plot # search */}
+          <form onSubmit={handleSearchSubmit} className="relative ml-auto flex items-center">
+            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="Plot # (1-176)"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              className="w-28 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-8 text-xs font-medium text-slate-800 outline-none focus:w-36 focus:border-emerald-500 focus:bg-white sm:w-32"
+            />
+          </form>
+
+          {filtersModified && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="rounded-full px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+            >
+              Clear
+            </button>
+          )}
+        </section>
+
+        {/* Main 3D Layout + Sticky Detail Panel */}
+        <section className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_390px]">
+          {/* Mobile: clean single-line scrollable controls strip ABOVE the map (keeps 95% of map clear) */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:hidden">
+            <button
+              type="button"
+              onClick={() => triggerView('aerial')}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                viewMode === 'aerial'
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              3D aerial
+            </button>
+            <button
+              type="button"
+              onClick={() => triggerView('top')}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                viewMode === 'top'
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              Top view
+            </button>
+            <button
+              type="button"
+              onClick={() => triggerView('entrance')}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                viewMode === 'entrance'
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              Entrance
+            </button>
+            <button
+              type="button"
+              onClick={() => setColorMode((m) => (m === 'status' ? 'block' : 'status'))}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+            >
+              <Layers className="h-3.5 w-3.5 text-emerald-700" />
+              {colorMode === 'status' ? 'Status' : 'Blocks'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLightingMode((m) => (m === 'day' ? 'evening' : 'day'))}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                lightingMode === 'evening'
+                  ? 'border-indigo-900 bg-indigo-900 text-amber-200'
+                  : 'border-amber-200 bg-amber-50 text-amber-900'
+              }`}
+            >
+              {lightingMode === 'day' ? <Sun className="h-3.5 w-3.5" /> : <Sunset className="h-3.5 w-3.5" />}
+              {lightingMode === 'day' ? 'Day' : 'Eve'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoRotate((v) => !v)}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                autoRotate
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              <RotateCw className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} />
+              Spin
+            </button>
+            <button
+              type="button"
+              onClick={scrollToNearby}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+            >
+              <MapPin className="h-3.5 w-3.5 text-rose-500" />
+              Nearby
+            </button>
+          </div>
+
+          {/* 3D Canvas Wrapper */}
+          <div className="flex flex-col gap-2">
+            <div className="relative h-[62vh] min-h-[420px] sm:h-[64vh] lg:h-[calc(100vh-195px)] lg:min-h-[540px]">
+              <LayoutScene3D
+                plots={enrichedPlots}
+                matchedIds={matchedIds}
+                selectedPlotId={selectedPlotId}
+                onSelectPlot={(id) => setSelectedPlotId(id)}
+                viewMode={viewMode}
+                viewTrigger={viewTrigger}
+                lightingMode={lightingMode}
+                colorMode={colorMode}
+                autoRotate={autoRotate}
+                onAutoRotateCancel={() => setAutoRotate(false)}
+                graphicsMode={graphicsMode}
+                showDreamHome={showDreamHome}
+                onYawChange={setCompassYaw}
+              />
+
+              {/* Desktop Floating Camera & Lighting Pill Toolbar (top-left) */}
+              <div className="pointer-events-auto absolute top-3 left-3 z-10 hidden max-w-[calc(100%-96px)] flex-wrap items-center gap-1 rounded-2xl border border-white/60 bg-white/88 p-1.5 shadow-md backdrop-blur-md sm:flex">
+                <button
+                  type="button"
+                  onClick={() => triggerView('aerial')}
+                  className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                    viewMode === 'aerial'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  3D aerial
+                </button>
+                <button
+                  type="button"
+                  onClick={() => triggerView('top')}
+                  className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                    viewMode === 'top'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  Top view
+                </button>
+                <button
+                  type="button"
+                  onClick={() => triggerView('entrance')}
+                  className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                    viewMode === 'entrance'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  Entrance view
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAutoRotate((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                    autoRotate
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <RotateCw className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} />
+                  Auto rotate
+                </button>
+                <button
+                  type="button"
+                  onClick={scrollToNearby}
+                  className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-rose-500" />
+                  Nearby
+                </button>
+
+                <div className="mx-0.5 h-5 w-px bg-slate-200" />
+
+                <button
+                  type="button"
+                  onClick={() => setLightingMode('day')}
+                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                    lightingMode === 'day'
+                      ? 'bg-amber-100 text-amber-900'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <Sun className="h-3.5 w-3.5" />
+                  Day
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightingMode('evening')}
+                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                    lightingMode === 'evening'
+                      ? 'bg-indigo-900 text-amber-200'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <Sunset className="h-3.5 w-3.5" />
+                  Evening
+                </button>
+              </div>
+
+              {/* Top-Right Compass Rose (compact on mobile) + Desktop Color Mode Toggle */}
+              <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => triggerView('top')}
+                  title="North up (Top view)"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/92 shadow-md backdrop-blur-md transition hover:scale-105 sm:h-12 sm:w-12"
+                >
+                  <div
+                    className="relative flex h-7 w-7 items-center justify-center transition-transform duration-150 sm:h-9 sm:w-9"
+                    style={{ transform: `rotate(${-compassYaw}deg)` }}
+                  >
+                    <Compass className="h-6 w-6 text-slate-400 sm:h-8 sm:w-8" strokeWidth={1.5} />
+                    <span className="absolute -top-0.5 text-[8px] font-black text-rose-600 sm:text-[9px]">
+                      N
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setColorMode((m) => (m === 'status' ? 'block' : 'status'))
+                  }
+                  className="hidden items-center gap-1.5 rounded-xl border border-white/70 bg-white/90 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 shadow-md backdrop-blur-md transition hover:bg-white sm:inline-flex"
+                  title="Switch between live Status colors and brochure Block colors"
+                >
+                  <Layers className="h-3.5 w-3.5 text-emerald-700" />
+                  {colorMode === 'status' ? 'Status View' : 'Block View'}
+                </button>
+              </div>
+
+              {/* Desktop Bottom-Left Controls Hint & Graphics Quality */}
+              <div className="pointer-events-auto absolute bottom-3 left-3 z-10 hidden flex-wrap items-center gap-2 sm:flex">
+                <div className="rounded-xl border border-white/40 bg-slate-900/72 px-3 py-1.5 text-[11px] font-medium text-white/90 backdrop-blur-md">
+                  Drag: rotate · Right-drag / WASD / Arrows: move · Scroll / pinch: zoom
+                </div>
+                <div className="inline-flex items-center gap-1 rounded-xl border border-white/60 bg-white/88 px-2 py-1 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur-md">
+                  <span className="text-slate-400">Graphics:</span>
+                  {(['auto', 'low', 'high'] as GraphicsMode[]).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGraphicsMode(g)}
+                      className={`rounded-md px-1.5 py-0.5 capitalize transition ${
+                        graphicsMode === g
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Desktop Bottom-Right Live Legend */}
+              <div className="absolute right-3 bottom-3 z-10 hidden items-center gap-3 rounded-xl border border-white/60 bg-white/90 px-3 py-1.5 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur-md sm:flex">
+                {colorMode === 'status' ? (
+                  <>
+                    {(['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map(
+                      (b) => (
+                        <span key={b} className="inline-flex items-center gap-1">
+                          <span
+                            className="h-2.5 w-2.5 rounded-sm border border-black/20"
+                            style={{ backgroundColor: BLOCK_META[b].swatch }}
+                          />
+                          {BLOCK_META[b].shortLabel}
+                        </span>
+                      )
+                    )}
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                      Booked
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 border-l border-slate-200 pl-2">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
+                      Sold
+                    </span>
+                  </>
+                ) : (
+                  (['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map(
+                    (b) => (
+                      <span key={b} className="inline-flex items-center gap-1.5">
+                        <span
+                          className="h-2.5 w-2.5 rounded-sm border border-black/20"
+                          style={{ backgroundColor: BLOCK_META[b].swatch }}
+                        />
+                        {BLOCK_META[b].shortLabel}
+                      </span>
+                    )
+                  )
+                )}
+                <span className="border-l border-slate-200 pl-2 text-slate-500">
+                  {matchedIds.size} shown
+                </span>
+              </div>
+            </div>
+
+            {/* Mobile: compact Legend + Graphics Cycler + Gesture Tip BELOW the map */}
+            <div className="flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2 shadow-sm sm:hidden">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-semibold text-slate-700">
+                  {(['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map(
+                    (b) => (
+                      <span key={b} className="inline-flex items-center gap-1">
+                        <span
+                          className="h-2.5 w-2.5 rounded-sm border border-black/20"
+                          style={{ backgroundColor: BLOCK_META[b].swatch }}
+                        />
+                        {b === 'PREMIUM' ? 'Prem' : b.charAt(0)}
+                      </span>
+                    )
+                  )}
+                  {colorMode === 'status' && counts.booked > 0 && (
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                      Booked
+                    </span>
+                  )}
+                  {colorMode === 'status' && (
+                    <span className="inline-flex items-center gap-1 border-l border-slate-200 pl-2">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
+                      Sold
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGraphicsMode((g) =>
+                      g === 'auto' ? 'low' : g === 'low' ? 'high' : 'auto'
+                    )
+                  }
+                  className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 capitalize"
+                  title="Tap to cycle graphics quality"
+                >
+                  {graphicsMode} GPU
+                </button>
+              </div>
+              <div className="text-[10px] text-slate-400">
+                1 finger: rotate or move · 2 fingers: pan & pinch zoom · Tap plot for details
+              </div>
+            </div>
+          </div>
+
+          {/* Sticky Right Plot Detail Panel */}
+          <div className="lg:h-[calc(100vh-195px)] lg:min-h-[540px]">
+            <PlotDetailPanel
+              selectedPlot={selectedPlot}
+              availablePlots={availableMatchingPlots}
+              onSelectPlot={setSelectedPlotId}
+              showDreamHome={showDreamHome}
+              onToggleDreamHome={() => setShowDreamHome((v) => !v)}
+              onChangeStatus={handleUpdateStatus}
+              onAddLead={handleAddLead}
+              onSharePlot={(id) => handleShare(id)}
+              onOpenBrochure={() => setBrochureOpen(true)}
+            />
+          </div>
+        </section>
+
+        {/* Amenities & Brochure Seals */}
+        <div className="mt-10">
+          <AmenitiesSection />
+        </div>
+
+        {/* Location Advantages (Padalam Junction) */}
+        <LocationSection />
+      </main>
+
+      {/* Clean Footer */}
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-[1600px] flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-slate-600 sm:flex-row sm:items-center sm:px-6">
+          <div>
+            <div className="font-display text-sm font-extrabold text-slate-900">
+              {PROJECT_INFO.brandName} · {PROJECT_INFO.phase}
+            </div>
+            <div className="mt-0.5">{PROJECT_INFO.locationFull}</div>
+            <div className="mt-0.5 text-slate-400">
+              {PROJECT_INFO.dtcpNumber} · {PROJECT_INFO.reraStatus} · {PROJECT_INFO.tagline}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setBrochureOpen(true)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              View Original Brochure
+            </button>
+            <a
+              href={buildWhatsAppUrl(
+                PROJECT_INFO.whatsappNumber,
+                'Hi! I would like to book a site visit for Growth Town Phase 2 near Padalam Junction.'
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white shadow-sm hover:bg-emerald-700"
+            >
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp {PROJECT_INFO.phoneDisplay}
+            </a>
+          </div>
+        </div>
+      </footer>
+
+      {/* Floating WhatsApp Button */}
+      <a
+        href={buildWhatsAppUrl(
+          PROJECT_INFO.whatsappNumber,
+          'Hi! I saw the 3D layout for Growth Town Phase 2 (Padalam Junction) and want plot details.'
+        )}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Chat on WhatsApp"
+        className="fixed right-5 bottom-5 z-40 flex h-13 w-13 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xl ring-4 ring-emerald-500/20 transition hover:scale-105 hover:bg-emerald-600"
+      >
+        <MessageCircle className="h-6 w-6" />
+      </a>
+
+      {/* Modals */}
+      <BrochureModal open={brochureOpen} onClose={() => setBrochureOpen(false)} />
+      <PromoterPanelModal
+        open={promoterOpen}
+        onClose={() => setPromoterOpen(false)}
+        plots={enrichedPlots}
+        blockRates={blockRates}
+        leads={leads}
+        onUpdateRate={handleUpdateRate}
+        onUpdateStatus={handleUpdateStatus}
+        onResetDefaults={handleResetDefaults}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
