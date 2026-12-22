@@ -7,6 +7,14 @@
     {
       "pattern": "growth-town.valior.in",
       "custom_domain": true
+    },
+    {
+      "pattern": "growthtown.co.in",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.growthtown.co.in",
+      "custom_domain": true
     }
   ],
   "assets": {
