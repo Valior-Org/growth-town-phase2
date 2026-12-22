@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Compass,
   FileImage,
+  Filter,
   Layers,
   MapPin,
   MessageCircle,
@@ -11,6 +12,7 @@ import {
   SlidersHorizontal,
   Sun,
   Sunset,
+  X,
 } from 'lucide-react';
 import { PLOTS } from './data/layoutData';
 import { PROJECT_INFO } from './data/locationData';
@@ -39,7 +41,7 @@ import { LocationSection } from './components/LocationSection';
 import { BrochureModal } from './components/BrochureModal';
 import { PromoterPanelModal } from './components/PromoterPanelModal';
 
-const STORAGE_STATUS_KEY = 'gt_p2_status_overrides_v2';
+const STORAGE_STATUS_KEY = 'gt_p2_status_overrides_v3';
 const STORAGE_RATES_KEY = 'gt_p2_block_rates_v2';
 const STORAGE_LEADS_KEY = 'gt_p2_leads_v1';
 
@@ -72,6 +74,7 @@ export function App() {
   const [mainRoadOnly, setMainRoadOnly] = useState(false);
   const [cornerOnly, setCornerOnly] = useState(false);
   const [searchText, setSearchText] = useState('');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Enriched plots combining base geometry + live status + live rate/price
   const enrichedPlots: PlotEnriched[] = useMemo(() => {
@@ -209,7 +212,7 @@ export function App() {
     setActiveStatuses((prev) => {
       const next = new Set(prev);
       if (next.has(st)) {
-        if (next.size === 1) return prev; // keep at least one selected
+        if (next.size === 1) return prev;
         next.delete(st);
       } else {
         next.add(st);
@@ -280,14 +283,25 @@ export function App() {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const filtersModified =
-    activeStatuses.size < 3 ||
-    selectedBlock !== 'ALL' ||
-    selectedFacing !== 'ALL' ||
-    mainRoadOnly ||
-    cornerOnly ||
-    budgetCap < maxPlotPrice ||
-    searchText.trim().length > 0;
+  const activeFilterCount =
+    (activeStatuses.size < 3 ? 1 : 0) +
+    (selectedBlock !== 'ALL' ? 1 : 0) +
+    (selectedFacing !== 'ALL' ? 1 : 0) +
+    (mainRoadOnly ? 1 : 0) +
+    (cornerOnly ? 1 : 0) +
+    (budgetCap < maxPlotPrice ? 1 : 0) +
+    (searchText.trim().length > 0 ? 1 : 0);
+
+  const onlyAvailableActive =
+    activeStatuses.size === 1 && activeStatuses.has('available');
+
+  const toggleAvailableQuick = () => {
+    if (onlyAvailableActive) {
+      setActiveStatuses(new Set(['available', 'booked', 'sold']));
+    } else {
+      setActiveStatuses(new Set(['available']));
+    }
+  };
 
   const resetFilters = () => {
     setActiveStatuses(new Set(['available', 'booked', 'sold']));
@@ -300,122 +314,189 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f8fa] text-slate-900">
-      {/* Compact Sticky Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <div className="min-h-screen bg-[#f4f2ec] text-[#131e19]">
+      {/* Architectural Sticky Header */}
+      <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
           {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-slate-800 bg-white shadow-sm">
-              <svg viewBox="0 0 40 40" className="h-8 w-8" fill="none">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-[#faf9f6] sm:h-10 sm:w-10">
+              <svg viewBox="0 0 40 40" className="h-6 w-6 sm:h-7 sm:w-7" fill="none">
                 <path
                   d="M8 22L20 10L32 22"
-                  stroke="#5b6682"
-                  strokeWidth="4"
+                  stroke="#3d4957"
+                  strokeWidth="3.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <path
                   d="M11 30H29"
-                  stroke="#15803d"
-                  strokeWidth="3.5"
+                  stroke="#145a3e"
+                  strokeWidth="3.2"
                   strokeLinecap="round"
                 />
-                <circle cx="20" cy="23" r="3" fill="#15803d" />
+                <circle cx="20" cy="23" r="2.8" fill="#145a3e" />
               </svg>
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate font-display text-base font-extrabold tracking-tight text-[#131e19] sm:text-lg">
                   {PROJECT_INFO.brandName}{' '}
-                  <span className="text-emerald-700">{PROJECT_INFO.phase}</span>
+                  <span className="text-[#145a3e]">{PROJECT_INFO.phase}</span>
                 </h1>
-                <span className="hidden rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 sm:inline-flex">
-                  {PROJECT_INFO.dtcpNumber}
+                <span className="hidden rounded border border-[#d6c297] bg-[#fbf8f0] px-1.5 py-0.5 text-[10px] font-bold text-[#8a6423] lg:inline-flex">
+                  DTCP 248/206
                 </span>
-                <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 md:inline-flex">
+                <span className="hidden rounded border border-stone-200 bg-[#faf9f6] px-1.5 py-0.5 text-[10px] font-semibold text-stone-600 xl:inline-flex">
                   {PROJECT_INFO.reraStatus}
                 </span>
               </div>
-              <p className="text-xs text-slate-600">
-                {PROJECT_INFO.locationShort} · GST Road (NH-32) ·{' '}
-                <span className="text-slate-500">உங்கள் கனவு மனை</span>
+              <p className="truncate text-[11px] text-stone-500 sm:text-xs">
+                {PROJECT_INFO.locationShort} · GST Road (NH-32)
               </p>
             </div>
           </div>
 
-          {/* KPI Pills (Exact Manai3D strip) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-xs">
-              <strong className="font-display text-sm font-extrabold text-slate-900">
-                {counts.total}
-              </strong>
-              <span className="text-slate-500">Total</span>
-            </div>
-            <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <strong className="font-display text-sm font-extrabold text-emerald-900">
-                {counts.available}
-              </strong>
-              <span className="hidden text-emerald-800 sm:inline">Available</span>
-            </div>
-            <div className="flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs">
-              <span className="h-2 w-2 rounded-full bg-amber-400" />
-              <strong className="font-display text-sm font-extrabold text-amber-900">
-                {counts.booked}
-              </strong>
-              <span className="hidden text-amber-800 sm:inline">Booked</span>
-            </div>
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs">
-              <span className="h-2 w-2 rounded-full bg-slate-500" />
-              <strong className="font-display text-sm font-extrabold text-slate-800">
-                {counts.sold}
-              </strong>
-              <span className="hidden text-slate-600 sm:inline">Sold</span>
+          {/* Right: Unified Inventory Capsule + Actions */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            {/* Compact Inventory Capsule on Mobile */}
+            <div className="flex items-center divide-x divide-stone-200 rounded-xl border border-stone-200/90 bg-[#faf9f6] text-[11px] tabular-nums md:hidden">
+              <span className="px-2 py-1 font-bold text-[#145a3e]">
+                {counts.available} Open
+              </span>
+              <span className="px-2 py-1 font-semibold text-stone-500">
+                {counts.sold} Sold
+              </span>
             </div>
 
-            <div className="ml-1 flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setBrochureOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                title="View Growth Town Phase 2 brochure"
-              >
-                <FileImage className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Brochure</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleShare()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                title="Copy shareable link"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">Share</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPromoterOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Promoter</span>
-                {leads.length > 0 && (
-                  <span className="rounded-full bg-emerald-500 px-1.5 text-[10px] font-bold text-white">
-                    {leads.length}
-                  </span>
-                )}
-              </button>
+            {/* Full Unified Inventory Ledger on Desktop */}
+            <div className="hidden items-center divide-x divide-stone-200 rounded-xl border border-stone-200/90 bg-[#faf9f6] text-xs tabular-nums md:flex">
+              <div className="px-3 py-1.5">
+                <strong className="font-display font-extrabold text-[#131e19]">
+                  {counts.total}
+                </strong>{' '}
+                <span className="text-stone-500">Total</span>
+              </div>
+              <div className="flex items-center gap-1.5 px-3 py-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                <strong className="font-display font-extrabold text-[#145a3e]">
+                  {counts.available}
+                </strong>
+                <span className="text-stone-600">Available</span>
+              </div>
+              {counts.booked > 0 && (
+                <div className="flex items-center gap-1.5 px-3 py-1.5">
+                  <span className="h-2 w-2 rounded-full bg-amber-400" />
+                  <strong className="font-display font-extrabold text-amber-900">
+                    {counts.booked}
+                  </strong>
+                  <span className="text-stone-600">Booked</span>
+                </div>
+              )}
+              <div className="flex items-center gap-1.5 px-3 py-1.5">
+                <span className="h-2 w-2 rounded-full bg-slate-400" />
+                <strong className="font-display font-extrabold text-stone-700">
+                  {counts.sold}
+                </strong>
+                <span className="text-stone-500">Sold</span>
+              </div>
             </div>
+
+            {/* Header Buttons */}
+            <button
+              type="button"
+              onClick={() => setBrochureOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#131e19] transition hover:bg-stone-50"
+              title="View Growth Town Phase 2 brochure"
+            >
+              <FileImage className="h-3.5 w-3.5 text-[#145a3e]" />
+              <span className="hidden sm:inline">Brochure</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleShare()}
+              className="hidden items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#131e19] transition hover:bg-stone-50 sm:inline-flex"
+              title="Copy shareable link"
+            >
+              <Share2 className="h-3.5 w-3.5 text-stone-600" />
+              <span className="hidden lg:inline">Share</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPromoterOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#131e19] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-800 sm:px-3"
+              title="Open Promoter Controls"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Promoter</span>
+              {leads.length > 0 && (
+                <span className="rounded-full bg-[#145a3e] px-1.5 text-[10px] font-bold text-white tabular-nums">
+                  {leads.length}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6">
-        {/* Filter Bar (Exact Manai3D Controls) */}
-        <section className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm">
+      <main className="mx-auto max-w-[1600px] px-3 py-3 sm:px-6 sm:py-4">
+        {/* Mobile Compact Quick Filter Row (keeps 3D map right near the fold!) */}
+        <div className="mb-2.5 flex items-center gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={toggleAvailableQuick}
+            className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              onlyAvailableActive
+                ? 'border-[#145a3e] bg-[#145a3e] text-white'
+                : 'border-stone-200 bg-white text-[#131e19]'
+            }`}
+          >
+            {onlyAvailableActive ? 'Available Only' : 'All Plots'}
+          </button>
+
+          <form onSubmit={handleSearchSubmit} className="relative flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="Jump to plot # (1–176)"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 bg-white py-1.5 pr-3 pl-8 text-xs font-medium text-[#131e19] outline-none focus:border-[#145a3e]"
+            />
+          </form>
+
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              mobileFiltersOpen || activeFilterCount > 0
+                ? 'border-[#131e19] bg-[#131e19] text-white'
+                : 'border-stone-200 bg-white text-[#131e19]'
+            }`}
+          >
+            {mobileFiltersOpen ? (
+              <X className="h-3.5 w-3.5" />
+            ) : (
+              <Filter className="h-3.5 w-3.5" />
+            )}
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-[#145a3e] px-1.5 text-[10px] font-bold text-white tabular-nums">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Filter Ribbon (Always visible on md+, collapsible on mobile) */}
+        <section
+          className={`${
+            mobileFiltersOpen ? 'flex' : 'hidden'
+          } mb-3 flex-wrap items-center gap-2 rounded-2xl border border-stone-200/90 bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(20,33,28,0.04)] md:mb-4 md:flex`}
+        >
           {/* Status filter pills */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             {(['available', 'booked', 'sold'] as PlotStatus[]).map((st) => {
               const active = activeStatuses.has(st);
               return (
@@ -423,14 +504,14 @@ export function App() {
                   key={st}
                   type="button"
                   onClick={() => toggleStatusFilter(st)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
                     active
                       ? STATUS_META[st].activeClass
-                      : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                      : 'border-stone-200 bg-[#faf9f6] text-stone-500 hover:bg-stone-100'
                   }`}
                 >
                   <span
-                    className={`h-2 w-2 rounded-full ${active ? 'bg-white/90' : STATUS_META[st].dotClass}`}
+                    className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white/90' : STATUS_META[st].dotClass}`}
                   />
                   {STATUS_META[st].label}
                 </button>
@@ -438,14 +519,14 @@ export function App() {
             })}
           </div>
 
-          <div className="hidden h-5 w-px bg-slate-200 md:block" />
+          <div className="hidden h-5 w-px bg-stone-200 lg:block" />
 
           {/* Block filter */}
           <select
             aria-label="Filter by block"
             value={selectedBlock}
             onChange={(e) => setSelectedBlock(e.target.value as PlotBlock | 'ALL')}
-            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-100 focus:border-emerald-500"
+            className="rounded-lg border border-stone-200 bg-[#faf9f6] px-2.5 py-1 text-xs font-semibold text-[#131e19] outline-none hover:bg-stone-100 focus:border-[#145a3e]"
           >
             <option value="ALL">All blocks</option>
             <option value="PREMIUM">Premium Plots</option>
@@ -459,7 +540,7 @@ export function App() {
             aria-label="Filter by facing"
             value={selectedFacing}
             onChange={(e) => setSelectedFacing(e.target.value as PlotFacing | 'ALL')}
-            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-100 focus:border-emerald-500"
+            className="rounded-lg border border-stone-200 bg-[#faf9f6] px-2.5 py-1 text-xs font-semibold text-[#131e19] outline-none hover:bg-stone-100 focus:border-[#145a3e]"
           >
             <option value="ALL">All facings</option>
             <option value="North">North facing</option>
@@ -468,34 +549,34 @@ export function App() {
             <option value="West">West facing</option>
           </select>
 
-          {/* Road & Corner pills */}
+          {/* Road & Corner toggles */}
           <button
             type="button"
             onClick={() => setMainRoadOnly((v) => !v)}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
               mainRoadOnly
-                ? 'border-indigo-600 bg-indigo-600 text-white'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                ? 'border-[#131e19] bg-[#131e19] text-white'
+                : 'border-stone-200 bg-[#faf9f6] text-stone-700 hover:bg-stone-100'
             }`}
           >
-            Main road only
+            Main road
           </button>
           <button
             type="button"
             onClick={() => setCornerOnly((v) => !v)}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
               cornerOnly
-                ? 'border-amber-600 bg-amber-600 text-white'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                ? 'border-[#131e19] bg-[#131e19] text-white'
+                : 'border-stone-200 bg-[#faf9f6] text-stone-700 hover:bg-stone-100'
             }`}
           >
             Corner plots
           </button>
 
           {/* Budget Slider */}
-          <label className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700">
-            <span className="whitespace-nowrap font-medium">
-              Budget <strong className="text-emerald-800">up to {formatLakhs(budgetCap)}</strong>
+          <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-[#faf9f6] px-2.5 py-1 text-xs text-stone-700">
+            <span className="whitespace-nowrap font-medium tabular-nums">
+              Up to <strong className="text-[#145a3e]">{formatLakhs(budgetCap)}</strong>
             </span>
             <input
               type="range"
@@ -504,45 +585,45 @@ export function App() {
               step={50000}
               value={budgetCap}
               onChange={(e) => setBudgetCap(Number(e.target.value))}
-              className="w-20 accent-emerald-600 sm:w-28"
+              className="w-20 accent-[#145a3e] sm:w-28"
             />
           </label>
 
-          {/* Quick Plot # search */}
-          <form onSubmit={handleSearchSubmit} className="relative ml-auto flex items-center">
-            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+          {/* Desktop Plot # search */}
+          <form onSubmit={handleSearchSubmit} className="relative ml-auto hidden items-center md:flex">
+            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-stone-400" />
             <input
               type="text"
               inputMode="numeric"
-              placeholder="Plot # (1-176)"
+              placeholder="Plot # (1–176)"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className="w-28 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-8 text-xs font-medium text-slate-800 outline-none focus:w-36 focus:border-emerald-500 focus:bg-white sm:w-32"
+              className="w-32 rounded-lg border border-stone-200 bg-[#faf9f6] py-1 pr-3 pl-8 text-xs font-medium text-[#131e19] outline-none focus:w-40 focus:border-[#145a3e] focus:bg-white"
             />
           </form>
 
-          {filtersModified && (
+          {activeFilterCount > 0 && (
             <button
               type="button"
               onClick={resetFilters}
-              className="rounded-full px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+              className="rounded-lg px-2.5 py-1 text-xs font-semibold text-stone-600 underline decoration-stone-300 underline-offset-2 hover:text-[#131e19]"
             >
-              Clear
+              Reset
             </button>
           )}
         </section>
 
         {/* Main 3D Layout + Sticky Detail Panel */}
         <section className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_390px]">
-          {/* Mobile: clean single-line scrollable controls strip ABOVE the map (keeps 95% of map clear) */}
+          {/* Mobile: single-line horizontally scrollable view strip ABOVE map */}
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:hidden">
             <button
               type="button"
               onClick={() => triggerView('aerial')}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 viewMode === 'aerial'
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200 bg-white text-slate-700'
+                  ? 'border-[#131e19] bg-[#131e19] text-white'
+                  : 'border-stone-200 bg-white text-stone-700'
               }`}
             >
               3D aerial
@@ -550,10 +631,10 @@ export function App() {
             <button
               type="button"
               onClick={() => triggerView('top')}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 viewMode === 'top'
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200 bg-white text-slate-700'
+                  ? 'border-[#131e19] bg-[#131e19] text-white'
+                  : 'border-stone-200 bg-white text-stone-700'
               }`}
             >
               Top view
@@ -561,10 +642,10 @@ export function App() {
             <button
               type="button"
               onClick={() => triggerView('entrance')}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 viewMode === 'entrance'
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200 bg-white text-slate-700'
+                  ? 'border-[#131e19] bg-[#131e19] text-white'
+                  : 'border-stone-200 bg-white text-stone-700'
               }`}
             >
               Entrance
@@ -572,30 +653,30 @@ export function App() {
             <button
               type="button"
               onClick={() => setColorMode((m) => (m === 'status' ? 'block' : 'status'))}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
             >
-              <Layers className="h-3.5 w-3.5 text-emerald-700" />
-              {colorMode === 'status' ? 'Status' : 'Blocks'}
+              <Layers className="h-3.5 w-3.5 text-[#145a3e]" />
+              {colorMode === 'status' ? 'By Status' : 'By Block'}
             </button>
             <button
               type="button"
               onClick={() => setLightingMode((m) => (m === 'day' ? 'evening' : 'day'))}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                 lightingMode === 'evening'
-                  ? 'border-indigo-900 bg-indigo-900 text-amber-200'
-                  : 'border-amber-200 bg-amber-50 text-amber-900'
+                  ? 'border-indigo-950 bg-indigo-950 text-amber-200'
+                  : 'border-amber-200 bg-amber-50 text-amber-950'
               }`}
             >
               {lightingMode === 'day' ? <Sun className="h-3.5 w-3.5" /> : <Sunset className="h-3.5 w-3.5" />}
-              {lightingMode === 'day' ? 'Day' : 'Eve'}
+              {lightingMode === 'day' ? 'Day' : 'Evening'}
             </button>
             <button
               type="button"
               onClick={() => setAutoRotate((v) => !v)}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                 autoRotate
-                  ? 'border-emerald-600 bg-emerald-600 text-white'
-                  : 'border-slate-200 bg-white text-slate-700'
+                  ? 'border-[#145a3e] bg-[#145a3e] text-white'
+                  : 'border-stone-200 bg-white text-stone-700'
               }`}
             >
               <RotateCw className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} />
@@ -604,17 +685,18 @@ export function App() {
             <button
               type="button"
               onClick={scrollToNearby}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
             >
-              <MapPin className="h-3.5 w-3.5 text-rose-500" />
+              <MapPin className="h-3.5 w-3.5 text-[#145a3e]" />
               Nearby
             </button>
           </div>
 
           {/* 3D Canvas Wrapper */}
           <div className="flex flex-col gap-2">
-            <div className="relative h-[62vh] min-h-[420px] sm:h-[64vh] lg:h-[calc(100vh-195px)] lg:min-h-[540px]">
+            <div className="relative h-[62vh] min-h-[420px] rounded-2xl ring-1 ring-stone-900/8 shadow-[0_8px_30px_-8px_rgba(20,33,28,0.12)] sm:h-[65vh] lg:h-[calc(100vh-188px)] lg:min-h-[540px]">
               <LayoutScene3D
+                key="scene-v5"
                 plots={enrichedPlots}
                 matchedIds={matchedIds}
                 selectedPlotId={selectedPlotId}
@@ -631,14 +713,14 @@ export function App() {
               />
 
               {/* Desktop Floating Camera & Lighting Pill Toolbar (top-left) */}
-              <div className="pointer-events-auto absolute top-3 left-3 z-10 hidden max-w-[calc(100%-96px)] flex-wrap items-center gap-1 rounded-2xl border border-white/60 bg-white/88 p-1.5 shadow-md backdrop-blur-md sm:flex">
+              <div className="pointer-events-auto absolute top-3 left-3 z-10 hidden max-w-[calc(100%-96px)] flex-wrap items-center gap-1 rounded-2xl border border-stone-200/70 bg-white/90 p-1.5 shadow-[0_4px_20px_-4px_rgba(20,33,28,0.14)] backdrop-blur-md sm:flex">
                 <button
                   type="button"
                   onClick={() => triggerView('aerial')}
                   className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     viewMode === 'aerial'
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-[#131e19] text-white shadow-sm'
+                      : 'text-stone-700 hover:bg-stone-100'
                   }`}
                 >
                   3D aerial
@@ -648,8 +730,8 @@ export function App() {
                   onClick={() => triggerView('top')}
                   className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     viewMode === 'top'
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-[#131e19] text-white shadow-sm'
+                      : 'text-stone-700 hover:bg-stone-100'
                   }`}
                 >
                   Top view
@@ -659,8 +741,8 @@ export function App() {
                   onClick={() => triggerView('entrance')}
                   className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     viewMode === 'entrance'
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-[#131e19] text-white shadow-sm'
+                      : 'text-stone-700 hover:bg-stone-100'
                   }`}
                 >
                   Entrance view
@@ -670,8 +752,8 @@ export function App() {
                   onClick={() => setAutoRotate((v) => !v)}
                   className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     autoRotate
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-[#145a3e] text-white shadow-sm'
+                      : 'text-stone-700 hover:bg-stone-100'
                   }`}
                 >
                   <RotateCw className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} />
@@ -680,21 +762,21 @@ export function App() {
                 <button
                   type="button"
                   onClick={scrollToNearby}
-                  className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                  className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-100"
                 >
-                  <MapPin className="h-3.5 w-3.5 text-rose-500" />
+                  <MapPin className="h-3.5 w-3.5 text-[#145a3e]" />
                   Nearby
                 </button>
 
-                <div className="mx-0.5 h-5 w-px bg-slate-200" />
+                <div className="mx-0.5 h-5 w-px bg-stone-200" />
 
                 <button
                   type="button"
                   onClick={() => setLightingMode('day')}
                   className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     lightingMode === 'day'
-                      ? 'bg-amber-100 text-amber-900'
-                      : 'text-slate-600 hover:bg-slate-100'
+                      ? 'bg-amber-100/90 text-amber-950'
+                      : 'text-stone-600 hover:bg-stone-100'
                   }`}
                 >
                   <Sun className="h-3.5 w-3.5" />
@@ -705,8 +787,8 @@ export function App() {
                   onClick={() => setLightingMode('evening')}
                   className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     lightingMode === 'evening'
-                      ? 'bg-indigo-900 text-amber-200'
-                      : 'text-slate-600 hover:bg-slate-100'
+                      ? 'bg-indigo-950 text-amber-200'
+                      : 'text-stone-600 hover:bg-stone-100'
                   }`}
                 >
                   <Sunset className="h-3.5 w-3.5" />
@@ -720,13 +802,13 @@ export function App() {
                   type="button"
                   onClick={() => triggerView('top')}
                   title="North up (Top view)"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/92 shadow-md backdrop-blur-md transition hover:scale-105 sm:h-12 sm:w-12"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-200/70 bg-white/92 shadow-md backdrop-blur-md transition hover:scale-105 sm:h-11 sm:w-11"
                 >
                   <div
-                    className="relative flex h-7 w-7 items-center justify-center transition-transform duration-150 sm:h-9 sm:w-9"
+                    className="relative flex h-7 w-7 items-center justify-center transition-transform duration-150 sm:h-8 sm:w-8"
                     style={{ transform: `rotate(${-compassYaw}deg)` }}
                   >
-                    <Compass className="h-6 w-6 text-slate-400 sm:h-8 sm:w-8" strokeWidth={1.5} />
+                    <Compass className="h-6 w-6 text-stone-400 sm:h-7 sm:w-7" strokeWidth={1.5} />
                     <span className="absolute -top-0.5 text-[8px] font-black text-rose-600 sm:text-[9px]">
                       N
                     </span>
@@ -738,21 +820,21 @@ export function App() {
                   onClick={() =>
                     setColorMode((m) => (m === 'status' ? 'block' : 'status'))
                   }
-                  className="hidden items-center gap-1.5 rounded-xl border border-white/70 bg-white/90 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 shadow-md backdrop-blur-md transition hover:bg-white sm:inline-flex"
-                  title="Switch between live Status colors and brochure Block colors"
+                  className="hidden items-center gap-1.5 rounded-xl border border-stone-200/70 bg-white/92 px-2.5 py-1.5 text-[11px] font-semibold text-[#131e19] shadow-md backdrop-blur-md transition hover:bg-white sm:inline-flex"
+                  title="Switch between availability view and full block colors"
                 >
-                  <Layers className="h-3.5 w-3.5 text-emerald-700" />
-                  {colorMode === 'status' ? 'Status View' : 'Block View'}
+                  <Layers className="h-3.5 w-3.5 text-[#145a3e]" />
+                  {colorMode === 'status' ? 'By Status' : 'By Block'}
                 </button>
               </div>
 
               {/* Desktop Bottom-Left Controls Hint & Graphics Quality */}
               <div className="pointer-events-auto absolute bottom-3 left-3 z-10 hidden flex-wrap items-center gap-2 sm:flex">
-                <div className="rounded-xl border border-white/40 bg-slate-900/72 px-3 py-1.5 text-[11px] font-medium text-white/90 backdrop-blur-md">
+                <div className="rounded-xl border border-white/25 bg-[#131e19]/80 px-3 py-1.5 text-[11px] font-medium text-white/90 backdrop-blur-md">
                   Drag: rotate · Right-drag / WASD / Arrows: move · Scroll / pinch: zoom
                 </div>
-                <div className="inline-flex items-center gap-1 rounded-xl border border-white/60 bg-white/88 px-2 py-1 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur-md">
-                  <span className="text-slate-400">Graphics:</span>
+                <div className="inline-flex items-center gap-1 rounded-xl border border-stone-200/70 bg-white/90 px-2 py-1 text-[11px] font-semibold text-stone-700 shadow-sm backdrop-blur-md">
+                  <span className="text-stone-400">Graphics:</span>
                   {(['auto', 'low', 'high'] as GraphicsMode[]).map((g) => (
                     <button
                       key={g}
@@ -760,8 +842,8 @@ export function App() {
                       onClick={() => setGraphicsMode(g)}
                       className={`rounded-md px-1.5 py-0.5 capitalize transition ${
                         graphicsMode === g
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-600 hover:bg-slate-100'
+                          ? 'bg-[#131e19] text-white'
+                          : 'text-stone-600 hover:bg-stone-100'
                       }`}
                     >
                       {g}
@@ -771,12 +853,12 @@ export function App() {
               </div>
 
               {/* Desktop Bottom-Right Live Legend */}
-              <div className="absolute right-3 bottom-3 z-10 hidden items-center gap-3 rounded-xl border border-white/60 bg-white/90 px-3 py-1.5 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur-md sm:flex">
+              <div className="absolute right-3 bottom-3 z-10 hidden items-center gap-3 rounded-xl border border-stone-200/70 bg-white/92 px-3 py-1.5 text-[11px] font-semibold text-stone-700 shadow-sm backdrop-blur-md sm:flex">
                 {colorMode === 'status' ? (
                   <>
                     {(['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map(
                       (b) => (
-                        <span key={b} className="inline-flex items-center gap-1">
+                        <span key={b} className="inline-flex items-center gap-1.5">
                           <span
                             className="h-2.5 w-2.5 rounded-sm border border-black/20"
                             style={{ backgroundColor: BLOCK_META[b].swatch }}
@@ -785,11 +867,13 @@ export function App() {
                         </span>
                       )
                     )}
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                      Booked
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 border-l border-slate-200 pl-2">
+                    {counts.booked > 0 && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                        Booked
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1.5 border-l border-stone-200 pl-2">
                       <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
                       Sold
                     </span>
@@ -807,16 +891,16 @@ export function App() {
                     )
                   )
                 )}
-                <span className="border-l border-slate-200 pl-2 text-slate-500">
+                <span className="border-l border-stone-200 pl-2 tabular-nums text-stone-500">
                   {matchedIds.size} shown
                 </span>
               </div>
             </div>
 
-            {/* Mobile: compact Legend + Graphics Cycler + Gesture Tip BELOW the map */}
-            <div className="flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2 shadow-sm sm:hidden">
+            {/* Mobile: clean Legend + Graphics Cycler + Gesture Tip BELOW the map */}
+            <div className="flex flex-col gap-1 rounded-xl border border-stone-200/80 bg-white px-3 py-2 shadow-[0_1px_2px_rgba(20,33,28,0.04)] sm:hidden">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-semibold text-slate-700">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-semibold text-stone-700">
                   {(['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map(
                     (b) => (
                       <span key={b} className="inline-flex items-center gap-1">
@@ -835,7 +919,7 @@ export function App() {
                     </span>
                   )}
                   {colorMode === 'status' && (
-                    <span className="inline-flex items-center gap-1 border-l border-slate-200 pl-2">
+                    <span className="inline-flex items-center gap-1 border-l border-stone-200 pl-2">
                       <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
                       Sold
                     </span>
@@ -849,20 +933,20 @@ export function App() {
                       g === 'auto' ? 'low' : g === 'low' ? 'high' : 'auto'
                     )
                   }
-                  className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 capitalize"
+                  className="shrink-0 rounded-lg border border-stone-200 bg-[#faf9f6] px-2 py-0.5 text-[10px] font-semibold text-stone-600 capitalize"
                   title="Tap to cycle graphics quality"
                 >
                   {graphicsMode} GPU
                 </button>
               </div>
-              <div className="text-[10px] text-slate-400">
+              <div className="text-[10px] text-stone-400">
                 1 finger: rotate or move · 2 fingers: pan & pinch zoom · Tap plot for details
               </div>
             </div>
           </div>
 
           {/* Sticky Right Plot Detail Panel */}
-          <div className="lg:h-[calc(100vh-195px)] lg:min-h-[540px]">
+          <div className="lg:h-[calc(100vh-188px)] lg:min-h-[540px]">
             <PlotDetailPanel
               selectedPlot={selectedPlot}
               availablePlots={availableMatchingPlots}
@@ -886,15 +970,15 @@ export function App() {
         <LocationSection />
       </main>
 
-      {/* Clean Footer */}
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-[1600px] flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-slate-600 sm:flex-row sm:items-center sm:px-6">
+      {/* Editorial Footer */}
+      <footer className="border-t border-stone-200 bg-white">
+        <div className="mx-auto flex max-w-[1600px] flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-stone-600 sm:flex-row sm:items-center sm:px-6">
           <div>
-            <div className="font-display text-sm font-extrabold text-slate-900">
+            <div className="font-display text-sm font-extrabold text-[#131e19]">
               {PROJECT_INFO.brandName} · {PROJECT_INFO.phase}
             </div>
             <div className="mt-0.5">{PROJECT_INFO.locationFull}</div>
-            <div className="mt-0.5 text-slate-400">
+            <div className="mt-0.5 text-stone-400">
               {PROJECT_INFO.dtcpNumber} · {PROJECT_INFO.reraStatus} · {PROJECT_INFO.tagline}
             </div>
           </div>
@@ -902,9 +986,9 @@ export function App() {
             <button
               type="button"
               onClick={() => setBrochureOpen(true)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-semibold text-slate-700 hover:bg-slate-100"
+              className="rounded-xl border border-stone-200 bg-[#faf9f6] px-3.5 py-2 font-semibold text-[#131e19] hover:bg-stone-100"
             >
-              View Original Brochure
+              View Brochure
             </button>
             <a
               href={buildWhatsAppUrl(
@@ -913,7 +997,7 @@ export function App() {
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white shadow-sm hover:bg-emerald-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#145a3e] px-4 py-2 font-bold text-white shadow-sm hover:bg-[#0f4831]"
             >
               <MessageCircle className="h-4 w-4" />
               WhatsApp {PROJECT_INFO.phoneDisplay}
@@ -922,7 +1006,7 @@ export function App() {
         </div>
       </footer>
 
-      {/* Floating WhatsApp Button */}
+      {/* Floating WhatsApp Button (compact on mobile so it stays unobtrusive) */}
       <a
         href={buildWhatsAppUrl(
           PROJECT_INFO.whatsappNumber,
@@ -931,9 +1015,9 @@ export function App() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WhatsApp"
-        className="fixed right-5 bottom-5 z-40 flex h-13 w-13 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xl ring-4 ring-emerald-500/20 transition hover:scale-105 hover:bg-emerald-600"
+        className="fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#145a3e] text-white shadow-lg ring-4 ring-[#145a3e]/15 transition hover:scale-105 hover:bg-[#0f4831] sm:right-5 sm:bottom-5 sm:h-13 sm:w-13"
       >
-        <MessageCircle className="h-6 w-6" />
+        <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6" />
       </a>
 
       {/* Modals */}
@@ -951,7 +1035,7 @@ export function App() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-lg">
+        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#131e19] px-4 py-2 text-xs font-semibold text-white shadow-lg">
           {toast}
         </div>
       )}

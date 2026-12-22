@@ -17,7 +17,6 @@ import {
   ENTRANCE_ARCH_POS,
   PERIMETER_WALL,
   ROADS,
-  SITE_CENTER,
   ZONES,
 } from '../data/layoutData';
 import type {
@@ -32,6 +31,7 @@ import { BLOCK_META, STATUS_META, formatLakhs } from '../utils/format';
 import {
   createArchSignTexture,
   createAsphaltTexture,
+  createGlowPoolTexture,
   createGrassTexture,
   createPlotLabelTexture,
   createRoadTextTexture,
@@ -39,6 +39,7 @@ import {
   createZoneLabelTexture,
 } from '../scene/textures';
 import { buildDreamVilla } from '../scene/buildDreamVilla';
+import { buildJunctionRoad } from '../scene/buildJunctionRoad';
 import { buildTrafficSystem, type TrafficSystem } from '../scene/traffic';
 
 interface LayoutScene3DProps {
@@ -177,7 +178,8 @@ function addSolarStreetLight(
   z: number,
   rotY: number,
   lampHeads: THREE.MeshStandardMaterial[],
-  glowPools: THREE.MeshBasicMaterial[]
+  glowPools: THREE.MeshBasicMaterial[],
+  glowTex: THREE.CanvasTexture
 ) {
   const g = new THREE.Group();
   const poleMat = new THREE.MeshStandardMaterial({
@@ -219,18 +221,26 @@ function addSolarStreetLight(
   head.position.set(0, 12.42, 2.7);
   g.add(head);
 
-  // Soft ground light pool visible in evening
+  // Soft feathered radial ground light pool visible in evening
   const poolMat = new THREE.MeshBasicMaterial({
-    color: 0xffcf70,
+    map: glowTex,
+    color: 0xffd782,
     transparent: true,
     opacity: 0,
+    blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
   glowPools.push(poolMat);
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(11, 20), poolMat);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(20, 20), poolMat);
   pool.rotation.x = -Math.PI / 2;
-  pool.position.set(0, 0.72, 3.2);
+  pool.position.set(0, 0.74, 3.4);
   g.add(pool);
+
+  // Subtle overhead bulb halo visible from aerial/street views in evening
+  const bulbHalo = new THREE.Mesh(new THREE.CircleGeometry(3.2, 12), poolMat);
+  bulbHalo.rotation.x = -Math.PI / 2;
+  bulbHalo.position.set(0, 12.15, 2.7);
+  g.add(bulbHalo);
 
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
@@ -354,13 +364,14 @@ export function LayoutScene3D({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0xd9e8f2, 0.00048);
+    scene.background = new THREE.Color(0xcfe6fa);
+    scene.fog = new THREE.FogExp2(0xd9e8f2, 0.00042);
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 2, 3400);
-    camera.position.set(-220, 390, 440);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 2, 12000);
+    camera.position.set(-290, 440, 490);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(SITE_CENTER.x, 0, SITE_CENTER.z);
+    controls.target.set(-75, 0, -25);
     controls.enableDamping = true;
     controls.dampingFactor = 0.065;
     controls.screenSpacePanning = false;
@@ -376,7 +387,7 @@ export function LayoutScene3D({
     controls.maxPolarAngle = Math.PI * 0.478;
     controls.minPolarAngle = 0.03;
     controls.minDistance = 42;
-    controls.maxDistance = 1200;
+    controls.maxDistance = 1650;
     controls.autoRotateSpeed = 0.48;
     controls.update();
 
@@ -390,7 +401,7 @@ export function LayoutScene3D({
       side: THREE.BackSide,
       fog: false,
     });
-    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 16), skyMat);
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(4500, 48, 32), skyMat);
     scene.add(skyDome);
 
     // Lighting
@@ -417,7 +428,7 @@ export function LayoutScene3D({
 
     // Surrounding Ground Terrain
     const outerGrassTex = createGrassTexture('#7fa066');
-    outerGrassTex.repeat.set(26, 26);
+    outerGrassTex.repeat.set(64, 64);
     texturesToDispose.push(outerGrassTex);
     const groundMat = new THREE.MeshStandardMaterial({
       map: outerGrassTex,
@@ -425,7 +436,7 @@ export function LayoutScene3D({
       roughness: 0.96,
       metalness: 0,
     });
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(1800, 48), groundMat);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(4500, 64), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.3;
     ground.receiveShadow = true;
@@ -520,6 +531,10 @@ export function LayoutScene3D({
       }
     }
     scene.add(roadGroup);
+
+    // Padalam Junction (NH-32 / GST Road + roundabout + approach road into West entrance)
+    const junctionRoad = buildJunctionRoad(roadMat, texturesToDispose);
+    scene.add(junctionRoad);
 
     // Build Special Zones (Parks, Owner's Use, TANGEDCO, Local Body, Green Buffers)
     const parkGrassTex = createGrassTexture('#4e8a3e');
@@ -675,7 +690,7 @@ export function LayoutScene3D({
       [-342, -160, 1.5, 'neem'],
       [-348, -100, 1.25, 'palm'],
       [-355, 118, 1.4, 'neem'],
-      [-345, 220, 1.5, 'palm'],
+      [-355, 265, 1.5, 'palm'],
       [-260, 315, 1.45, 'neem'],
       [-170, 305, 1.35, 'palm'],
       [-60, 300, 1.5, 'neem'],
@@ -812,40 +827,92 @@ export function LayoutScene3D({
     archGroup.position.set(ENTRANCE_ARCH_POS.x, 0, ENTRANCE_ARCH_POS.z);
     scene.add(archGroup);
 
-    // Solar Street Lights lining key avenues
+    // Solar Street Lights strictly inside Growth Town Phase 2 avenues & parks
     const lampHeads: THREE.MeshStandardMaterial[] = [];
     const glowPools: THREE.MeshBasicMaterial[] = [];
+    const glowTex = createGlowPoolTexture();
+    texturesToDispose.push(glowTex);
     const lightGroup = new THREE.Group();
     const roadLights: Array<[number, number, number]> = [
-      // 40ft main road
+      // 40ft main boulevard (inside compound wall)
       [-265, 31, 0],
-      [-185, 31, 0],
-      [-105, 31, 0],
-      [25, 31, 0],
-      [115, 31, 0],
-      [205, 31, 0],
-      [-225, 69, Math.PI],
+      [-210, 31, 0],
+      [-155, 31, 0],
+      [-100, 31, 0],
+      [15, 31, 0],
+      [75, 31, 0],
+      [135, 31, 0],
+      [195, 31, 0],
+      [240, 31, 0],
+      [-235, 69, Math.PI],
+      [-175, 69, Math.PI],
       [-120, 69, Math.PI],
-      [60, 69, Math.PI],
+      [45, 69, Math.PI],
+      [105, 69, Math.PI],
       [165, 69, Math.PI],
-      // 33ft spine
-      [-65, -230, Math.PI / 2],
-      [-65, -130, Math.PI / 2],
-      [-65, -30, Math.PI / 2],
-      [-34, 125, -Math.PI / 2],
-      [-34, 210, -Math.PI / 2],
-      [-65, 165, Math.PI / 2],
-      // 24ft avenues
-      [-180, -251, Math.PI],
-      [-180, -151, Math.PI],
-      [-180, -47, Math.PI],
-      [55, -149, Math.PI],
-      [110, -53, Math.PI],
-      [115, 156, 0],
-      [230, 156, 0],
+      [225, 69, Math.PI],
+      // 33ft central spine (staggered both sides)
+      [-65, -275, Math.PI / 2],
+      [-34, -225, -Math.PI / 2],
+      [-65, -180, Math.PI / 2],
+      [-34, -130, -Math.PI / 2],
+      [-65, -85, Math.PI / 2],
+      [-34, -30, -Math.PI / 2],
+      [-65, 10, Math.PI / 2],
+      [-34, 95, -Math.PI / 2],
+      [-65, 135, Math.PI / 2],
+      [-34, 175, -Math.PI / 2],
+      [-65, 220, Math.PI / 2],
+      // NW 24ft roads & stub
+      [-255, -273, 0],
+      [-190, -251, Math.PI],
+      [-125, -273, 0],
+      [-80, -251, Math.PI],
+      [-249, -315, Math.PI / 2],
+      [-227, -345, -Math.PI / 2],
+      [-265, -173, 0],
+      [-205, -151, Math.PI],
+      [-145, -173, 0],
+      [-85, -151, Math.PI],
+      [-275, -47, Math.PI],
+      [-215, -69, 0],
+      [-155, -47, Math.PI],
+      [-95, -69, 0],
+      // SW 24ft vertical roads
+      [-253, 105, Math.PI / 2],
+      [-231, 155, -Math.PI / 2],
+      [-253, 205, Math.PI / 2],
+      [-231, 245, -Math.PI / 2],
+      [-159, 105, Math.PI / 2],
+      [-137, 155, -Math.PI / 2],
+      [-159, 205, Math.PI / 2],
+      [-137, 238, -Math.PI / 2],
+      // NE & East 24ft roads
+      [41, -245, Math.PI / 2],
+      [63, -205, -Math.PI / 2],
+      [-10, -171, 0],
+      [45, -149, Math.PI],
+      [100, -171, 0],
+      [0, -75, 0],
+      [60, -53, Math.PI],
+      [120, -75, 0],
+      [180, -53, Math.PI],
+      [5, 156, 0],
+      [65, 178, Math.PI],
+      [125, 156, 0],
+      [185, 178, Math.PI],
+      [245, 156, 0],
+      [290, 178, Math.PI],
+      [100, 205, Math.PI / 2],
+      [122, 240, -Math.PI / 2],
+      // Park-1 & Park-2 solar garden lights
+      [95, -218, 0.7],
+      [130, -200, -2.1],
+      [150, -145, -1.2],
+      [-156, -310, 0],
     ];
     roadLights.forEach(([x, z, ry]) =>
-      addSolarStreetLight(lightGroup, x, z, ry, lampHeads, glowPools)
+      addSolarStreetLight(lightGroup, x, z, ry, lampHeads, glowPools, glowTex)
     );
     scene.add(lightGroup);
 
@@ -1192,7 +1259,7 @@ export function LayoutScene3D({
         const step = baseSpeed * boost * dt;
         moveVec.multiplyScalar(step);
 
-        const nextTargetX = THREE.MathUtils.clamp(controls.target.x + moveVec.x, -680, 680);
+        const nextTargetX = THREE.MathUtils.clamp(controls.target.x + moveVec.x, -1050, 700);
         const nextTargetZ = THREE.MathUtils.clamp(controls.target.z + moveVec.z, -680, 680);
         const appliedX = nextTargetX - controls.target.x;
         const appliedZ = nextTargetZ - controls.target.z;
@@ -1250,6 +1317,9 @@ export function LayoutScene3D({
           onYawChangeRef.current(yawDeg);
         }
       }
+
+      // Keep sky dome centered on camera so far-plane never clips sky into black void
+      skyDome.position.set(camera.position.x, 0, camera.position.z);
 
       renderer.render(scene, camera);
     };
@@ -1351,7 +1421,8 @@ export function LayoutScene3D({
     ctx.skyMat.map = nextSky;
     ctx.skyMat.needsUpdate = true;
 
-    ctx.scene.fog = new THREE.FogExp2(isEve ? 0x3b2c43 : 0xd9e8f2, isEve ? 0.00058 : 0.00046);
+    ctx.scene.background = new THREE.Color(isEve ? 0x2b3161 : 0xcfe6fa);
+    ctx.scene.fog = new THREE.FogExp2(isEve ? 0x3b2c43 : 0xd9e8f2, isEve ? 0.00052 : 0.00042);
     ctx.hemiLight.color.setHex(isEve ? 0x8f74a8 : 0xdff0ff);
     ctx.hemiLight.groundColor.setHex(isEve ? 0x2d2a32 : 0x6b7f55);
     ctx.hemiLight.intensity = isEve ? 0.58 : 1.05;
@@ -1365,10 +1436,10 @@ export function LayoutScene3D({
     ctx.groundMat.color.setHex(isEve ? 0x6d7569 : 0xffffff);
 
     ctx.lampHeads.forEach((m) => {
-      m.emissiveIntensity = isEve ? 3.2 : 0;
+      m.emissiveIntensity = isEve ? 4.2 : 0;
     });
     ctx.glowPools.forEach((m) => {
-      m.opacity = isEve ? 0.28 : 0;
+      m.opacity = isEve ? 0.72 : 0;
     });
     ctx.archSpotMat.emissiveIntensity = isEve ? 0.85 : 0.08;
     ctx.traffic.setEvening(isEve);
@@ -1445,13 +1516,13 @@ export function LayoutScene3D({
     if (!ctx) return;
     if (viewMode === 'aerial') {
       ctx.startFlyTo(
-        new THREE.Vector3(-230, 420, 460),
-        new THREE.Vector3(SITE_CENTER.x, 0, SITE_CENTER.z)
+        new THREE.Vector3(-290, 440, 490),
+        new THREE.Vector3(-75, 0, -25)
       );
     } else if (viewMode === 'top') {
       ctx.startFlyTo(
-        new THREE.Vector3(SITE_CENTER.x, 760, SITE_CENTER.z + 18),
-        new THREE.Vector3(SITE_CENTER.x, 0, SITE_CENTER.z)
+        new THREE.Vector3(-165, 920, -30),
+        new THREE.Vector3(-165, 0, -30)
       );
     } else if (viewMode === 'entrance') {
       ctx.startFlyTo(

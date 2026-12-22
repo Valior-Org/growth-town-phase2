@@ -194,3 +194,18 @@ export function createSkyTexture(mode: 'day' | 'evening'): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+export function createGlowPoolTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(128, 128);
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0.0, 'rgba(255, 224, 140, 0.95)');
+  grad.addColorStop(0.32, 'rgba(255, 200, 95, 0.55)');
+  grad.addColorStop(0.7, 'rgba(255, 180, 70, 0.16)');
+  grad.addColorStop(1.0, 'rgba(255, 170, 60, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

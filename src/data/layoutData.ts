@@ -51,12 +51,13 @@ function autoDimensions(poly: Point2D[]): string {
   return `${w}' × ${d}'`;
 }
 
-/** Exact brochure status derived from handwritten circles on Growth Town Phase 2 sheet:
- *  both thin and thick black circles are AVAILABLE; all unmarked plots are SOLD. */
+/** Exact brochure status derived from handwritten marks on Growth Town Phase 2 sheet:
+ *  both circled plots (thin & thick) and underlined plots are AVAILABLE; unmarked plots are SOLD. */
 const AVAILABLE_IDS = new Set<number>([
+  // Circled plots
   2, 3, 4, 5, 6,
   9, 10, 11, 14,
-  25, 36,
+  20, 21, 25, 36,
   38, 42, 43, 44, 46, 47, 48,
   49, 52, 57, 61, 62,
   95,
@@ -65,6 +66,14 @@ const AVAILABLE_IDS = new Set<number>([
   123, 125,
   139, 146, 147, 148, 154,
   159, 167,
+  // Underlined plots
+  29, 34, 40,
+  54, 60, 65, 67, 69, 70,
+  78, 80, 86, 87, 92, 93,
+  102, 103,
+  129, 132, 133,
+  150, 151, 156, 157,
+  160, 161, 166, 170, 173,
 ]);
 
 function brochureStatus(id: number): PlotStatus {
@@ -720,14 +729,14 @@ export const ROADS: RoadSegment[] = [
     polygon: rect(-378, 30, -340, 70),
     dashLabelPos: { x: -190, z: 50 },
   },
-  // West entrance T-stub road descending from 40ft road
+  // West entrance T-stub road descending from 40ft road to meet Padalam Junction Link Road
   {
     id: 'rd-40-stub',
     widthFt: 24,
-    polygon: rect(-336, 70, -312, 162),
+    polygon: rect(-336, 70, -312, 214),
     centerLine: [
       { x: -324, z: 72 },
-      { x: -324, z: 158 },
+      { x: -324, z: 200 },
     ],
   },
   // Main 33ft vertical spine road
