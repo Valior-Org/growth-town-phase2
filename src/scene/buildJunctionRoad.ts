@@ -498,13 +498,14 @@ export function buildJunctionRoad(
     }
   }
 
-  // Abutment end walls closing off the RE ramp ends cleanly at z = 265 & z = 385
+  // Abutment end walls closing off the RE ramp ends cleanly below asphalt (top = 22.5)
+  const abH = FLYOVER_DECK_Y - 0.5;
   for (const az of [FLYOVER_DECK_NORTH_Z, FLYOVER_DECK_SOUTH_Z]) {
     const abWall = new THREE.Mesh(
-      new THREE.BoxGeometry(deckHalfW * 2, FLYOVER_DECK_Y, 3.0),
+      new THREE.BoxGeometry(deckHalfW * 2 - 0.4, abH, 3.0),
       reWallMat
     );
-    abWall.position.set(highwayX, FLYOVER_DECK_Y * 0.5, az + (az === FLYOVER_DECK_NORTH_Z ? -1.5 : 1.5));
+    abWall.position.set(highwayX, abH * 0.5, az + (az === FLYOVER_DECK_NORTH_Z ? -1.5 : 1.5));
     abWall.castShadow = true;
     abWall.receiveShadow = true;
     group.add(abWall);
@@ -516,17 +517,17 @@ export function buildJunctionRoad(
     new THREE.BoxGeometry(deckHalfW * 2 - 4, 3.8, deckSpanLen + 2),
     girderMat
   );
-  boxGirder.position.set(highwayX, FLYOVER_DECK_Y - 2.35, junctionZ);
+  boxGirder.position.set(highwayX, FLYOVER_DECK_Y - 2.65, junctionZ);
   boxGirder.castShadow = true;
   boxGirder.receiveShadow = true;
   group.add(boxGirder);
 
-  // Cantilevered deck overhang slab for realistic bridge silhouette
+  // Cantilevered deck overhang slab seated cleanly BELOW the asphalt surface (zero z-fighting)
   const topSlab = new THREE.Mesh(
     new THREE.BoxGeometry(deckHalfW * 2 + 1.4, 1.1, deckSpanLen + 2.4),
     concreteMat
   );
-  topSlab.position.set(highwayX, FLYOVER_DECK_Y - 0.55, junctionZ);
+  topSlab.position.set(highwayX, FLYOVER_DECK_Y - 0.85, junctionZ);
   topSlab.castShadow = true;
   topSlab.receiveShadow = true;
   group.add(topSlab);
@@ -537,7 +538,7 @@ export function buildJunctionRoad(
     darkSoffitMat
   );
   soffit.rotation.x = Math.PI / 2;
-  soffit.position.set(highwayX, FLYOVER_DECK_Y - 4.28, junctionZ);
+  soffit.position.set(highwayX, FLYOVER_DECK_Y - 4.58, junctionZ);
   group.add(soffit);
 
   // Yellow & black chevron hazard markers at the two underpass portal pier corners

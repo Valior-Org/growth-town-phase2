@@ -759,7 +759,7 @@ export function App() {
                   }
                 >
                   <LayoutScene3D
-                    key="scene-v7"
+                    key="scene-v8"
                     plots={enrichedPlots}
                     matchedIds={matchedIds}
                     selectedPlotId={selectedPlotId}
