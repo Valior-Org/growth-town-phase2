@@ -436,7 +436,7 @@ export function App() {
               type="button"
               onClick={() => setBrochureOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#131e19] transition hover:bg-stone-50"
-              title="View Growth Town Phase 2 brochure"
+              title="Download Growth Town Phase 2 PDF brochure"
             >
               <FileImage className="h-3.5 w-3.5 text-[#145a3e]" />
               <span className="hidden sm:inline">Brochure</span>
@@ -1088,7 +1088,7 @@ export function App() {
               onClick={() => setBrochureOpen(true)}
               className="rounded-xl border border-stone-200 bg-[#faf9f6] px-3.5 py-2 font-semibold text-[#131e19] hover:bg-stone-100"
             >
-              View Brochure
+              Download Brochure
             </button>
             <a
               href={buildWhatsAppUrl(

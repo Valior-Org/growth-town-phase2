@@ -1565,11 +1565,9 @@ export function LayoutScene3D({
     return (
       <div className="flex h-full min-h-[420px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center">
         <p className="font-semibold text-slate-900">{webglError}</p>
-        <img
-          src="/brochure.jpg"
-          alt="Growth Town Phase 2 Brochure Layout"
-          className="mt-4 max-h-[380px] rounded-xl border border-slate-200 object-contain shadow-sm"
-        />
+        <p className="mt-2 max-w-sm text-xs text-slate-600">
+          Switch to the <strong>2D plan</strong> view above to explore all 176 plots interactively.
+        </p>
       </div>
     );
   }

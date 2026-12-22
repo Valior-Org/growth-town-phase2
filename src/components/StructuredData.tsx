@@ -32,7 +32,6 @@ export function StructuredData({ plots }: StructuredDataProps) {
         description:
           'Residential plotted development near Padalam Junction, GST Road (NH-32), Chengalpattu District, Tamil Nadu. Marketed via VALIOR authorised digital platform.',
         url: `${siteUrl}/`,
-        logo: `${siteUrl}/brochure.jpg`,
       },
       {
         '@type': 'WebSite',
@@ -60,19 +59,11 @@ export function StructuredData({ plots }: StructuredDataProps) {
         ],
       },
       {
-        '@type': 'ImageObject',
-        contentUrl: `${siteUrl}/brochure.jpg`,
-        name: 'Growth Town Phase 2 Layout Brochure',
-        caption:
-          'DTCP-approved (248/206) layout plan showing 176 plots across Premium, A-Block, B-Block, and C-Block near Padalam Junction.',
-      },
-      {
         '@type': 'RealEstateListing',
         name: `${PROJECT_INFO.brandName} – ${PROJECT_INFO.phase} Residential Plots`,
         description:
           'DTCP-approved (248/206) residential plots near Padalam Junction, GST Road (NH-32), Chengalpattu District, Tamil Nadu. Interactive 2D and 3D plot layout with transparent availability.',
         url: `${siteUrl}/`,
-        image: `${siteUrl}/brochure.jpg`,
         ...(minPrice && maxPrice
           ? {
               offers: {

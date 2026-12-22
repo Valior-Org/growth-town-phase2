@@ -89,7 +89,7 @@ export function PlotDetailPanel({
             Plot Inspector
           </div>
           <h2 className="mt-1 font-display text-xl font-extrabold tracking-tight text-[#131e19]">
-            Plot select pannunga
+            Select plot
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-stone-600">
             Tap any plot on the 3D layout to fly in and inspect dimensions,

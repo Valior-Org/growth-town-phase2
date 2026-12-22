@@ -27,11 +27,9 @@ function createSeoBuildPlugin(mode: string): Plugin {
         `<meta property="og:title" content="Growth Town – Phase 2 | Plots Near Padalam Junction" />`,
         `<meta property="og:description" content="Explore DTCP-approved (248/206) plots at Growth Town Phase 2 near Padalam Junction, GST Road (NH-32). View interactive 2D & 3D plot layouts, dimensions, pricing, and availability." />`,
         `<meta property="og:url" content="${siteUrl}/" />`,
-        `<meta property="og:image" content="${siteUrl}/brochure.jpg" />`,
-        `<meta name="twitter:card" content="summary_large_image" />`,
+        `<meta name="twitter:card" content="summary" />`,
         `<meta name="twitter:title" content="Growth Town – Phase 2 | Plots Near Padalam Junction" />`,
-        `<meta name="twitter:description" content="Interactive 2D & 3D plot layout, pricing table, EMI & Tamil Nadu registration calculators for Growth Town Phase 2 near Padalam Junction." />`,
-        `<meta name="twitter:image" content="${siteUrl}/brochure.jpg" />`,
+        `<meta name="twitter:description" content="Interactive 2D & 3D plot layout and availability for Growth Town Phase 2 near Padalam Junction." />`,
         gtmId
           ? `<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');</script>`
           : '',
@@ -68,7 +66,7 @@ function createSeoBuildPlugin(mode: string): Plugin {
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
         '',
-        '/brochure.jpg',
+        '/Growth-Town-Brochure.pdf',
         '  Cache-Control: public, max-age=86400, stale-while-revalidate=604800',
         '',
         '/',
@@ -91,11 +89,6 @@ function createSeoBuildPlugin(mode: string): Plugin {
     <lastmod>${lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
-    <image:image>
-      <image:loc>${siteUrl}/brochure.jpg</image:loc>
-      <image:title>Growth Town Phase 2 Plot Layout Brochure – Padalam Junction</image:title>
-      <image:caption>Approved plot layout map showing 176 plots across Premium, A-Block, B-Block, and C-Block near Padalam Junction, GST Road (NH-32).</image:caption>
-    </image:image>
   </url>
 </urlset>
 `;
