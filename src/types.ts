@@ -61,6 +61,7 @@ export interface LeadRecord {
   plotId: number | null;
   name: string;
   phone: string;
+  email?: string;
   note: string;
 }
 

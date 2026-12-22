@@ -3,6 +3,10 @@ dist/
 .wrangler/
 .env
 .env.*
+!.env.example
+!.env.development
+!.env.production
+*.local
 .dev.vars
 *.tsbuildinfo
 .DS_Store

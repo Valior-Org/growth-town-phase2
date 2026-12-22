@@ -368,10 +368,10 @@ export function LayoutScene3D({
     scene.fog = new THREE.FogExp2(0xd9e8f2, 0.00042);
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 2, 12000);
-    camera.position.set(-290, 440, 490);
+    camera.position.set(-250, 490, 670);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(-75, 0, -25);
+    controls.target.set(-200, 8, 55);
     controls.enableDamping = true;
     controls.dampingFactor = 0.065;
     controls.screenSpacePanning = false;
@@ -690,11 +690,11 @@ export function LayoutScene3D({
       [-342, -160, 1.5, 'neem'],
       [-348, -100, 1.25, 'palm'],
       [-355, 118, 1.4, 'neem'],
-      [-355, 265, 1.5, 'palm'],
-      [-260, 315, 1.45, 'neem'],
-      [-170, 305, 1.35, 'palm'],
-      [-60, 300, 1.5, 'neem'],
-      [40, 295, 1.3, 'palm'],
+      [-368, 250, 1.5, 'palm'],
+      [-260, 372, 1.45, 'neem'],
+      [-170, 372, 1.35, 'palm'],
+      [-60, 372, 1.5, 'neem'],
+      [40, 372, 1.3, 'palm'],
       [215, 255, 1.45, 'neem'],
       [345, 165, 1.5, 'palm'],
       [335, 80, 1.4, 'neem'],
@@ -1516,13 +1516,13 @@ export function LayoutScene3D({
     if (!ctx) return;
     if (viewMode === 'aerial') {
       ctx.startFlyTo(
-        new THREE.Vector3(-290, 440, 490),
-        new THREE.Vector3(-75, 0, -25)
+        new THREE.Vector3(-250, 490, 670),
+        new THREE.Vector3(-200, 8, 55)
       );
     } else if (viewMode === 'top') {
       ctx.startFlyTo(
-        new THREE.Vector3(-165, 920, -30),
-        new THREE.Vector3(-165, 0, -30)
+        new THREE.Vector3(-220, 1140, 40),
+        new THREE.Vector3(-220, 0, 40)
       );
     } else if (viewMode === 'entrance') {
       ctx.startFlyTo(

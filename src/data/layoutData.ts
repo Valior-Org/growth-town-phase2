@@ -125,6 +125,54 @@ function eastMainEdgeX(z: number): number {
   return 302 + t * (314 - 302);
 }
 
+/** Exact official block & area (sq.ft) per plot from Growth Town Phase 2 PDF sheet (Total = 157,519 sq.ft) */
+const EXACT_PLOT_DATA: Record<number, [PlotBlock, number]> = {
+  1: ['PREMIUM', 781.5], 2: ['A-BLOCK', 747], 3: ['A-BLOCK', 701], 4: ['A-BLOCK', 653],
+  5: ['A-BLOCK', 605], 6: ['A-BLOCK', 557.5], 7: ['A-BLOCK', 522], 8: ['B-BLOCK', 756],
+  9: ['B-BLOCK', 600], 10: ['B-BLOCK', 600], 11: ['B-BLOCK', 600], 12: ['B-BLOCK', 600],
+  13: ['B-BLOCK', 600], 14: ['B-BLOCK', 600], 15: ['PREMIUM', 888.5], 16: ['PREMIUM', 888.5],
+  17: ['A-BLOCK', 600], 18: ['A-BLOCK', 600], 19: ['A-BLOCK', 600], 20: ['A-BLOCK', 600],
+  21: ['A-BLOCK', 600], 22: ['A-BLOCK', 600], 23: ['A-BLOCK', 334], 24: ['B-BLOCK', 321],
+  25: ['B-BLOCK', 600], 26: ['B-BLOCK', 600], 27: ['B-BLOCK', 600], 28: ['B-BLOCK', 600],
+  29: ['B-BLOCK', 600], 30: ['B-BLOCK', 600], 31: ['PREMIUM', 888.5], 32: ['PREMIUM', 1189],
+  33: ['A-BLOCK', 1041], 34: ['A-BLOCK', 1041], 35: ['A-BLOCK', 1041], 36: ['A-BLOCK', 1041],
+  37: ['A-BLOCK', 895], 38: ['PREMIUM', 1811.5], 39: ['A-BLOCK', 945], 40: ['A-BLOCK', 945],
+  41: ['PREMIUM', 1670], 42: ['A-BLOCK', 1584.5], 43: ['B-BLOCK', 911], 44: ['B-BLOCK', 991],
+  45: ['PREMIUM', 1192], 46: ['A-BLOCK', 746.5], 47: ['A-BLOCK', 678], 48: ['A-BLOCK', 606],
+  49: ['B-BLOCK', 1225.5], 50: ['B-BLOCK', 800], 51: ['B-BLOCK', 800], 52: ['B-BLOCK', 1041],
+  53: ['B-BLOCK', 1041], 54: ['B-BLOCK', 1041], 55: ['B-BLOCK', 1041], 56: ['B-BLOCK', 1041],
+  57: ['B-BLOCK', 1041], 58: ['B-BLOCK', 1041], 59: ['B-BLOCK', 1041], 60: ['B-BLOCK', 1041],
+  61: ['PREMIUM', 1660], 62: ['PREMIUM', 1868.5], 63: ['A-BLOCK', 1171], 64: ['A-BLOCK', 1171],
+  65: ['A-BLOCK', 1171], 66: ['A-BLOCK', 1171], 67: ['A-BLOCK', 1171], 68: ['A-BLOCK', 1171],
+  69: ['A-BLOCK', 1171], 70: ['A-BLOCK', 1171], 71: ['A-BLOCK', 1171], 72: ['A-BLOCK', 1171],
+  73: ['A-BLOCK', 1490], 74: ['PREMIUM', 1628], 75: ['A-BLOCK', 910.5], 76: ['A-BLOCK', 910.5],
+  77: ['A-BLOCK', 910.5], 78: ['A-BLOCK', 910.5], 79: ['A-BLOCK', 910.5], 80: ['A-BLOCK', 910.5],
+  81: ['A-BLOCK', 910.5], 82: ['A-BLOCK', 910.5], 83: ['PREMIUM', 1323], 84: ['PREMIUM', 1432.5],
+  85: ['A-BLOCK', 750], 86: ['A-BLOCK', 600], 87: ['A-BLOCK', 600], 88: ['A-BLOCK', 600],
+  89: ['A-BLOCK', 600], 90: ['A-BLOCK', 600], 91: ['A-BLOCK', 600], 92: ['A-BLOCK', 600],
+  93: ['A-BLOCK', 600], 94: ['A-BLOCK', 600], 95: ['PREMIUM', 1183.5], 96: ['B-BLOCK', 806],
+  97: ['B-BLOCK', 806], 98: ['B-BLOCK', 806], 99: ['B-BLOCK', 806], 100: ['B-BLOCK', 806],
+  101: ['B-BLOCK', 806], 102: ['B-BLOCK', 806], 103: ['B-BLOCK', 806], 104: ['PREMIUM', 1500.5],
+  105: ['PREMIUM', 1500.5], 106: ['B-BLOCK', 1082], 107: ['B-BLOCK', 806], 108: ['B-BLOCK', 806],
+  109: ['B-BLOCK', 806], 110: ['B-BLOCK', 806], 111: ['B-BLOCK', 806], 112: ['C-BLOCK', 507],
+  113: ['A-BLOCK', 548], 114: ['PREMIUM', 616], 115: ['B-BLOCK', 1170], 116: ['PREMIUM', 1189],
+  117: ['A-BLOCK', 1041], 118: ['A-BLOCK', 989], 119: ['A-BLOCK', 1070.5], 120: ['A-BLOCK', 1169],
+  121: ['A-BLOCK', 1120], 122: ['PREMIUM', 1219.5], 123: ['A-BLOCK', 970], 124: ['A-BLOCK', 857.5],
+  125: ['A-BLOCK', 857.5], 126: ['A-BLOCK', 857.5], 127: ['A-BLOCK', 857.5], 128: ['A-BLOCK', 857.5],
+  129: ['A-BLOCK', 857.5], 130: ['PREMIUM', 1404.5], 131: ['PREMIUM', 1404.5], 132: ['B-BLOCK', 857.5],
+  133: ['B-BLOCK', 857.5], 134: ['B-BLOCK', 857.5], 135: ['B-BLOCK', 857.5], 136: ['B-BLOCK', 857.5],
+  137: ['B-BLOCK', 857.5], 138: ['B-BLOCK', 894], 139: ['A-BLOCK', 979], 140: ['A-BLOCK', 806],
+  141: ['A-BLOCK', 806], 142: ['A-BLOCK', 806], 143: ['A-BLOCK', 806], 144: ['A-BLOCK', 806],
+  145: ['A-BLOCK', 806], 146: ['A-BLOCK', 806], 147: ['A-BLOCK', 806], 148: ['PREMIUM', 1519],
+  149: ['PREMIUM', 1519], 150: ['B-BLOCK', 806], 151: ['B-BLOCK', 806], 152: ['B-BLOCK', 806],
+  153: ['B-BLOCK', 806], 154: ['B-BLOCK', 806], 155: ['B-BLOCK', 806], 156: ['B-BLOCK', 806],
+  157: ['B-BLOCK', 806], 158: ['B-BLOCK', 866.5], 159: ['A-BLOCK', 706], 160: ['A-BLOCK', 600],
+  161: ['A-BLOCK', 600], 162: ['A-BLOCK', 600], 163: ['A-BLOCK', 600], 164: ['A-BLOCK', 600],
+  165: ['A-BLOCK', 600], 166: ['A-BLOCK', 600], 167: ['A-BLOCK', 600], 168: ['PREMIUM', 940],
+  169: ['PREMIUM', 1098], 170: ['A-BLOCK', 910.5], 171: ['A-BLOCK', 910.5], 172: ['A-BLOCK', 910.5],
+  173: ['A-BLOCK', 910.5], 174: ['A-BLOCK', 910.5], 175: ['A-BLOCK', 910.5], 176: ['A-BLOCK', 873.5],
+};
+
 function makePlot(
   id: number,
   block: PlotBlock,
@@ -142,9 +190,10 @@ function makePlot(
   const secondaryRoadWidthFt = opts?.secondaryRoadWidthFt;
   const isMainRoad =
     roadWidthFt >= 33 || (secondaryRoadWidthFt !== undefined && secondaryRoadWidthFt >= 33);
+  const exact = EXACT_PLOT_DATA[id];
   return {
     id,
-    block,
+    block: exact ? exact[0] : block,
     defaultStatus: brochureStatus(id),
     facing,
     roadWidthFt,
@@ -153,7 +202,7 @@ function makePlot(
     isMainRoad,
     polygon,
     dimensions: opts?.dimensions ?? autoDimensions(polygon),
-    areaSqFt: polygonAreaSqFt(polygon),
+    areaSqFt: exact ? exact[1] : polygonAreaSqFt(polygon),
     highlight: opts?.highlight,
   };
 }
@@ -729,14 +778,14 @@ export const ROADS: RoadSegment[] = [
     polygon: rect(-378, 30, -340, 70),
     dashLabelPos: { x: -190, z: 50 },
   },
-  // West entrance T-stub road descending from 40ft road to meet Padalam Junction Link Road
+  // West entrance connector road descending from 40ft road straight down to Padalam Junction Road (z = 325)
   {
     id: 'rd-40-stub',
     widthFt: 24,
-    polygon: rect(-336, 70, -312, 214),
+    polygon: rect(-336, 70, -312, 339),
     centerLine: [
       { x: -324, z: 72 },
-      { x: -324, z: 200 },
+      { x: -324, z: 325 },
     ],
   },
   // Main 33ft vertical spine road

@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import {
+  GROUND_ROAD_Y,
+  NH_HIGHWAY_X,
+  PADALAM_JUNCTION_Z,
+  getNhFlyoverSurfaceY,
+} from './buildJunctionRoad';
 
 export interface TrafficSystem {
   group: THREE.Group;
@@ -379,6 +385,8 @@ interface VehicleActor {
   speed: number;
   /** If true, hides briefly at end and re-enters cleanly at start (for open-ended road gates) */
   openLoop: boolean;
+  /** If true, follows the elevated NH-32 flyover bridge vertical profile & pitch */
+  elevatedNh: boolean;
   wheelRadius: number;
 }
 
@@ -500,6 +508,74 @@ export function buildTrafficSystem(): TrafficSystem {
     6
   );
 
+  // External routes:
+  // 1) Elevated NH-32 Highway (GST Road) Flyover over Padalam Junction
+  //    Left-hand traffic: Northbound (-Z) keeps West (x = -726); Southbound (+Z) keeps East (x = -694)
+  const rNhNorthbound = buildSmoothPath(
+    [
+      { x: NH_HIGHWAY_X - 16, z: 795 },
+      { x: NH_HIGHWAY_X - 16, z: -595 },
+    ],
+    8
+  );
+
+  const rNhSouthbound = buildSmoothPath(
+    [
+      { x: NH_HIGHWAY_X + 16, z: -595 },
+      { x: NH_HIGHWAY_X + 16, z: 795 },
+    ],
+    8
+  );
+
+  // 2) Ground-level flanking NH-32 Service Roads (local traffic & junction access)
+  const rWestService = buildSmoothPath(
+    [
+      { x: NH_HIGHWAY_X - 50, z: -595 },
+      { x: NH_HIGHWAY_X - 50, z: 795 },
+    ],
+    8
+  );
+
+  const rEastService = buildSmoothPath(
+    [
+      { x: NH_HIGHWAY_X + 50, z: 795 },
+      { x: NH_HIGHWAY_X + 50, z: -595 },
+    ],
+    8
+  );
+
+  // 3) Ground-level Padalam Junction Road passing straight UNDERNEATH the elevated NH-32 bridge
+  const rJunctionEastbound = buildSmoothPath(
+    [
+      { x: -935, z: PADALAM_JUNCTION_Z - 7 },
+      { x: 468, z: PADALAM_JUNCTION_Z - 7 },
+    ],
+    8
+  );
+
+  const rJunctionWestbound = buildSmoothPath(
+    [
+      { x: 468, z: PADALAM_JUNCTION_Z + 7 },
+      { x: -935, z: PADALAM_JUNCTION_Z + 7 },
+    ],
+    8
+  );
+
+  // 4) Connected route: from West underpass / Padalam Jn Road → UP rd-40-stub → INTO Growth Town 40ft Entrance → back OUT
+  const rJunctionIntoTown = buildSmoothPath(
+    [
+      { x: -925, z: PADALAM_JUNCTION_Z - 7 },
+      { x: -330, z: PADALAM_JUNCTION_Z - 7 },
+      { x: -330, z: 41.5 },
+      { x: -49.5, z: 41.5 },
+      { x: -49.5, z: 58.5 },
+      { x: -318, z: 58.5 },
+      { x: -318, z: PADALAM_JUNCTION_Z + 7 },
+      { x: -925, z: PADALAM_JUNCTION_Z + 7 },
+    ],
+    8
+  );
+
   const specs: Array<{
     kind: 'sedan' | 'suv' | 'hatch' | 'bike';
     color: number;
@@ -508,21 +584,39 @@ export function buildTrafficSystem(): TrafficSystem {
     startFrac: number;
     speed: number;
     openLoop: boolean;
+    elevatedNh?: boolean;
   }> = [
-    // Cars
+    // Internal Growth Town cars
     { kind: 'suv', color: 0xf8fafc, path: rMainInOut, startFrac: 0.08, speed: 30, openLoop: true },
     { kind: 'sedan', color: 0x334155, path: rMainInOut, startFrac: 0.56, speed: 27, openLoop: true },
     { kind: 'hatch', color: 0xd94848, path: rArchToNorthExit, startFrac: 0.28, speed: 25, openLoop: true },
     { kind: 'sedan', color: 0xcbd5e1, path: rSideGateToArch, startFrac: 0.14, speed: 24, openLoop: true },
     { kind: 'suv', color: 0x2a5a4c, path: rSouthEastVisit, startFrac: 0.44, speed: 26, openLoop: true },
     { kind: 'hatch', color: 0x2563eb, path: rSouthEastVisit, startFrac: 0.84, speed: 23, openLoop: true },
-    // Bikes / Scooters
+    // Internal Growth Town bikes / scooters
     { kind: 'bike', color: 0xea580c, jacket: 0x1e3a8a, path: rMainInOut, startFrac: 0.34, speed: 36, openLoop: true },
     { kind: 'bike', color: 0x0f172a, jacket: 0x15803d, path: rArchToNorthExit, startFrac: 0.72, speed: 32, openLoop: true },
     { kind: 'bike', color: 0xbe123c, jacket: 0xf59e0b, path: rPark1Scooter, startFrac: 0.36, speed: 28, openLoop: true },
     { kind: 'bike', color: 0x0284c7, jacket: 0x475569, path: rSideGateToArch, startFrac: 0.62, speed: 30, openLoop: true },
     { kind: 'bike', color: 0x475569, jacket: 0xd946ef, path: rSwBikeLoop, startFrac: 0.15, speed: 25, openLoop: false },
     { kind: 'bike', color: 0x16a34a, jacket: 0x1f2937, path: rNwBike, startFrac: 0.48, speed: 27, openLoop: true },
+    // Elevated NH-32 Flyover highway traffic (climbing ramps & crossing bridge deck!)
+    { kind: 'suv', color: 0xe2e8f0, path: rNhNorthbound, startFrac: 0.18, speed: 62, openLoop: true, elevatedNh: true },
+    { kind: 'sedan', color: 0x1e3a8a, path: rNhNorthbound, startFrac: 0.42, speed: 58, openLoop: true, elevatedNh: true },
+    { kind: 'bike', color: 0x0ea5e9, jacket: 0x0f172a, path: rNhNorthbound, startFrac: 0.72, speed: 56, openLoop: true, elevatedNh: true },
+    { kind: 'sedan', color: 0xb91c1c, path: rNhSouthbound, startFrac: 0.22, speed: 60, openLoop: true, elevatedNh: true },
+    { kind: 'suv', color: 0xf59e0b, path: rNhSouthbound, startFrac: 0.58, speed: 64, openLoop: true, elevatedNh: true },
+    { kind: 'hatch', color: 0x0f766e, path: rNhSouthbound, startFrac: 0.84, speed: 54, openLoop: true, elevatedNh: true },
+    // Ground-level flanking NH-32 service road traffic
+    { kind: 'hatch', color: 0x64748b, path: rWestService, startFrac: 0.4, speed: 32, openLoop: true },
+    { kind: 'bike', color: 0xd97706, jacket: 0x1e293b, path: rEastService, startFrac: 0.28, speed: 34, openLoop: true },
+    // Padalam Junction Road (underneath the flyover & running south of Growth Town)
+    { kind: 'sedan', color: 0xf59e0b, path: rJunctionEastbound, startFrac: 0.12, speed: 36, openLoop: true },
+    { kind: 'bike', color: 0x1d4ed8, jacket: 0x334155, path: rJunctionEastbound, startFrac: 0.62, speed: 38, openLoop: true },
+    { kind: 'suv', color: 0x475569, path: rJunctionWestbound, startFrac: 0.28, speed: 34, openLoop: true },
+    { kind: 'bike', color: 0xdc2626, jacket: 0x1e293b, path: rJunctionWestbound, startFrac: 0.78, speed: 35, openLoop: true },
+    { kind: 'hatch', color: 0xf8fafc, path: rJunctionIntoTown, startFrac: 0.12, speed: 29, openLoop: true },
+    { kind: 'bike', color: 0x15803d, jacket: 0x0f172a, path: rJunctionIntoTown, startFrac: 0.62, speed: 31, openLoop: true },
   ];
 
   const actors: VehicleActor[] = specs.map((s) => {
@@ -531,6 +625,7 @@ export function buildTrafficSystem(): TrafficSystem {
         ? createBikeMesh(s.color, s.jacket ?? 0x334155, headLightMats, tailLightMats, beamMats)
         : createCarMesh(s.color, s.kind, headLightMats, tailLightMats, beamMats);
 
+    built.group.rotation.order = 'YXZ';
     group.add(built.group);
     return {
       group: built.group,
@@ -539,6 +634,7 @@ export function buildTrafficSystem(): TrafficSystem {
       dist: s.startFrac * s.path.totalLen,
       speed: s.speed,
       openLoop: s.openLoop,
+      elevatedNh: s.elevatedNh ?? false,
       wheelRadius: s.kind === 'bike' ? 0.8 : 0.92,
     };
   });
@@ -559,13 +655,18 @@ export function buildTrafficSystem(): TrafficSystem {
       const lookDist = v.openLoop ? Math.min(v.dist + 5.5, len - 0.1) : v.dist + 5.5;
       samplePath(v.path, lookDist, aheadPos);
 
-      // Keep smooth ground height strictly on top of road surface (~0.55)
-      v.group.position.set(curPos.x, 0.56, curPos.z);
+      const yCur = v.elevatedNh ? getNhFlyoverSurfaceY(curPos.z) : GROUND_ROAD_Y;
+      const yAhead = v.elevatedNh ? getNhFlyoverSurfaceY(aheadPos.z) : GROUND_ROAD_Y;
+
+      v.group.position.set(curPos.x, yCur, curPos.z);
 
       const dx = aheadPos.x - curPos.x;
       const dz = aheadPos.z - curPos.z;
-      if (dx * dx + dz * dz > 0.001) {
+      const horizDist = Math.hypot(dx, dz);
+      if (horizDist > 0.03) {
         v.group.rotation.y = Math.atan2(dx, dz);
+        // Align vehicle nose pitch cleanly along the elevated flyover ramp grade
+        v.group.rotation.x = v.elevatedNh ? -Math.atan2(yAhead - yCur, horizDist) : 0;
       }
 
       // Fade scale gently in/out when entering/exiting the open West gates

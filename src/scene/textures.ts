@@ -209,3 +209,89 @@ export function createGlowPoolTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/** Precast interlocking concrete RE (Reinforced Earth) retaining wall texture for NHAI flyover ramps */
+export function createRetainingWallTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(256, 256);
+  ctx.fillStyle = '#c4c0b7';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle concrete mottling
+  for (let i = 0; i < 3200; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const s = 175 + Math.floor(Math.random() * 42);
+    ctx.fillStyle = `rgba(${s}, ${s - 2}, ${s - 7}, 0.25)`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  // Cruciform precast RE panel seams
+  const rows = 4;
+  const cols = 4;
+  const rh = 256 / rows;
+  const cw = 256 / cols;
+  ctx.strokeStyle = 'rgba(72, 74, 72, 0.48)';
+  ctx.lineWidth = 2.5;
+  for (let r = 0; r < rows; r++) {
+    const y = r * rh;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+
+    const offset = r % 2 === 0 ? 0 : cw * 0.5;
+    for (let c = 0; c <= cols; c++) {
+      const x = c * cw + offset;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + rh);
+      ctx.stroke();
+    }
+  }
+
+  // Subtle top-shadow weathering strip
+  const shade = ctx.createLinearGradient(0, 0, 0, 256);
+  shade.addColorStop(0, 'rgba(30, 34, 38, 0.16)');
+  shade.addColorStop(0.18, 'rgba(30, 34, 38, 0)');
+  shade.addColorStop(0.86, 'rgba(55, 48, 36, 0.08)');
+  shade.addColorStop(1, 'rgba(42, 36, 28, 0.22)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Authentic Indian NHAI green overhead highway direction gantry sign texture */
+export function createHighwayGantryTexture(
+  primary: string,
+  secondary: string
+): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(1024, 224);
+  ctx.fillStyle = '#0e5a3b';
+  ctx.fillRect(0, 0, 1024, 224);
+
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(14, 14, 996, 196);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 54px "Plus Jakarta Sans", "Inter", system-ui, sans-serif';
+  ctx.fillText(primary, 512, 84);
+
+  ctx.fillStyle = '#fde68a';
+  ctx.font = '700 32px "Inter", system-ui, sans-serif';
+  ctx.fillText(secondary, 512, 158);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}

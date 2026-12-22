@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Compass,
   FileImage,
@@ -34,12 +34,20 @@ import {
   buildWhatsAppUrl,
   formatLakhs,
 } from './utils/format';
-import { LayoutScene3D } from './components/LayoutScene3D';
+import { trackEvent } from './utils/analytics';
+import { LayoutMap2D } from './components/LayoutMap2D';
 import { PlotDetailPanel } from './components/PlotDetailPanel';
 import { AmenitiesSection } from './components/AmenitiesSection';
+import { PlotInventoryTable } from './components/PlotInventoryTable';
 import { LocationSection } from './components/LocationSection';
+import { FaqAndDisclosure } from './components/FaqAndDisclosure';
+import { StructuredData } from './components/StructuredData';
 import { BrochureModal } from './components/BrochureModal';
 import { PromoterPanelModal } from './components/PromoterPanelModal';
+
+const LayoutScene3D = lazy(() =>
+  import('./components/LayoutScene3D').then((m) => ({ default: m.LayoutScene3D }))
+);
 
 const STORAGE_STATUS_KEY = 'gt_p2_status_overrides_v3';
 const STORAGE_RATES_KEY = 'gt_p2_block_rates_v2';
@@ -114,6 +122,7 @@ export function App() {
     return null;
   });
   const [viewMode, setViewMode] = useState<ViewMode>('aerial');
+  const [mapEngine, setMapEngine] = useState<'3d' | '2d'>('3d');
   const [viewTrigger, setViewTrigger] = useState(0);
   const [lightingMode, setLightingMode] = useState<LightingMode>('day');
   const [colorMode, setColorMode] = useState<ColorMode>('status');
@@ -240,6 +249,24 @@ export function App() {
     setBlockRates((prev) => ({ ...prev, [block]: rate }));
   };
 
+  const handleSelectPlot = useCallback(
+    (id: number | null) => {
+      setSelectedPlotId(id);
+      if (id !== null) {
+        const plot = enrichedPlots.find((p) => p.id === id);
+        if (plot) {
+          trackEvent('select_plot', {
+            plot_id: id,
+            block: plot.block,
+            status: plot.status,
+            facing: plot.facing,
+          });
+        }
+      }
+    },
+    [enrichedPlots]
+  );
+
   const handleAddLead = (lead: Omit<LeadRecord, 'id' | 'createdAt'>) => {
     const record: LeadRecord = {
       ...lead,
@@ -247,6 +274,7 @@ export function App() {
       createdAt: new Date().toISOString(),
     };
     setLeads((prev) => [record, ...prev]);
+    trackEvent('submit_enquiry', { plot_id: lead.plotId, lead_source: 'callback_form' });
     showToast('Enquiry saved to Promoter Panel');
   };
 
@@ -315,6 +343,7 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#f4f2ec] text-[#131e19]">
+      <StructuredData plots={enrichedPlots} />
       {/* Architectural Sticky Header */}
       <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
@@ -619,9 +648,23 @@ export function App() {
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:hidden">
             <button
               type="button"
-              onClick={() => triggerView('aerial')}
+              onClick={() => {
+                const next = mapEngine === '3d' ? '2d' : '3d';
+                setMapEngine(next);
+                trackEvent('switch_map_mode', { mode: next });
+              }}
+              className="shrink-0 rounded-xl border border-[#145a3e] bg-[#f0f6f3] px-3 py-1.5 text-xs font-bold text-[#145a3e]"
+            >
+              {mapEngine === '3d' ? '2D Plan' : '3D View'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMapEngine('3d');
+                triggerView('aerial');
+              }}
               className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                viewMode === 'aerial'
+                mapEngine === '3d' && viewMode === 'aerial'
                   ? 'border-[#131e19] bg-[#131e19] text-white'
                   : 'border-stone-200 bg-white text-stone-700'
               }`}
@@ -692,33 +735,73 @@ export function App() {
             </button>
           </div>
 
-          {/* 3D Canvas Wrapper */}
-          <div className="flex flex-col gap-2">
+          {/* 2D / 3D Canvas Wrapper */}
+          <div id="map-viewport" className="scroll-mt-20 flex flex-col gap-2">
             <div className="relative h-[62vh] min-h-[420px] rounded-2xl ring-1 ring-stone-900/8 shadow-[0_8px_30px_-8px_rgba(20,33,28,0.12)] sm:h-[65vh] lg:h-[calc(100vh-188px)] lg:min-h-[540px]">
-              <LayoutScene3D
-                key="scene-v5"
-                plots={enrichedPlots}
-                matchedIds={matchedIds}
-                selectedPlotId={selectedPlotId}
-                onSelectPlot={(id) => setSelectedPlotId(id)}
-                viewMode={viewMode}
-                viewTrigger={viewTrigger}
-                lightingMode={lightingMode}
-                colorMode={colorMode}
-                autoRotate={autoRotate}
-                onAutoRotateCancel={() => setAutoRotate(false)}
-                graphicsMode={graphicsMode}
-                showDreamHome={showDreamHome}
-                onYawChange={setCompassYaw}
-              />
+              {mapEngine === '2d' ? (
+                <LayoutMap2D
+                  plots={enrichedPlots}
+                  matchedIds={matchedIds}
+                  selectedPlotId={selectedPlotId}
+                  colorMode={colorMode}
+                  onSelectPlot={handleSelectPlot}
+                />
+              ) : (
+                <Suspense
+                  fallback={
+                    <LayoutMap2D
+                      plots={enrichedPlots}
+                      matchedIds={matchedIds}
+                      selectedPlotId={selectedPlotId}
+                      colorMode={colorMode}
+                      onSelectPlot={handleSelectPlot}
+                    />
+                  }
+                >
+                  <LayoutScene3D
+                    key="scene-v7"
+                    plots={enrichedPlots}
+                    matchedIds={matchedIds}
+                    selectedPlotId={selectedPlotId}
+                    onSelectPlot={handleSelectPlot}
+                    viewMode={viewMode}
+                    viewTrigger={viewTrigger}
+                    lightingMode={lightingMode}
+                    colorMode={colorMode}
+                    autoRotate={autoRotate}
+                    onAutoRotateCancel={() => setAutoRotate(false)}
+                    graphicsMode={graphicsMode}
+                    showDreamHome={showDreamHome}
+                    onYawChange={setCompassYaw}
+                  />
+                </Suspense>
+              )}
 
               {/* Desktop Floating Camera & Lighting Pill Toolbar (top-left) */}
               <div className="pointer-events-auto absolute top-3 left-3 z-10 hidden max-w-[calc(100%-96px)] flex-wrap items-center gap-1 rounded-2xl border border-stone-200/70 bg-white/90 p-1.5 shadow-[0_4px_20px_-4px_rgba(20,33,28,0.14)] backdrop-blur-md sm:flex">
                 <button
                   type="button"
-                  onClick={() => triggerView('aerial')}
+                  onClick={() => {
+                    setMapEngine('2d');
+                    trackEvent('switch_map_mode', { mode: '2d' });
+                  }}
                   className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'aerial'
+                    mapEngine === '2d'
+                      ? 'bg-[#145a3e] text-white shadow-sm'
+                      : 'text-stone-700 hover:bg-stone-100'
+                  }`}
+                >
+                  2D plan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMapEngine('3d');
+                    triggerView('aerial');
+                    trackEvent('switch_map_mode', { mode: '3d' });
+                  }}
+                  className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                    mapEngine === '3d' && viewMode === 'aerial'
                       ? 'bg-[#131e19] text-white shadow-sm'
                       : 'text-stone-700 hover:bg-stone-100'
                   }`}
@@ -727,9 +810,12 @@ export function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => triggerView('top')}
+                  onClick={() => {
+                    setMapEngine('3d');
+                    triggerView('top');
+                  }}
                   className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'top'
+                    mapEngine === '3d' && viewMode === 'top'
                       ? 'bg-[#131e19] text-white shadow-sm'
                       : 'text-stone-700 hover:bg-stone-100'
                   }`}
@@ -738,9 +824,12 @@ export function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => triggerView('entrance')}
+                  onClick={() => {
+                    setMapEngine('3d');
+                    triggerView('entrance');
+                  }}
                   className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'entrance'
+                    mapEngine === '3d' && viewMode === 'entrance'
                       ? 'bg-[#131e19] text-white shadow-sm'
                       : 'text-stone-700 hover:bg-stone-100'
                   }`}
@@ -950,7 +1039,7 @@ export function App() {
             <PlotDetailPanel
               selectedPlot={selectedPlot}
               availablePlots={availableMatchingPlots}
-              onSelectPlot={setSelectedPlotId}
+              onSelectPlot={handleSelectPlot}
               showDreamHome={showDreamHome}
               onToggleDreamHome={() => setShowDreamHome((v) => !v)}
               onChangeStatus={handleUpdateStatus}
@@ -966,8 +1055,19 @@ export function App() {
           <AmenitiesSection />
         </div>
 
+        {/* Full Crawlable HTML Plot Inventory & Comparison Tool */}
+        <PlotInventoryTable
+          plots={enrichedPlots}
+          matchedIds={matchedIds}
+          selectedPlotId={selectedPlotId}
+          onLocatePlot={handleSelectPlot}
+        />
+
         {/* Location Advantages (Padalam Junction) */}
         <LocationSection />
+
+        {/* Frequently Asked Questions & Developer/Platform Disclosure */}
+        <FaqAndDisclosure />
       </main>
 
       {/* Editorial Footer */}
@@ -1021,7 +1121,11 @@ export function App() {
       </a>
 
       {/* Modals */}
-      <BrochureModal open={brochureOpen} onClose={() => setBrochureOpen(false)} />
+      <BrochureModal
+        open={brochureOpen}
+        onClose={() => setBrochureOpen(false)}
+        onAddLead={handleAddLead}
+      />
       <PromoterPanelModal
         open={promoterOpen}
         onClose={() => setPromoterOpen(false)}

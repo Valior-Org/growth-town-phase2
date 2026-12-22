@@ -41,7 +41,7 @@ export function PromoterPanelModal({
   });
 
   const exportLeadsCsv = () => {
-    const header = 'Date,Plot,Name,Phone,Note\n';
+    const header = 'Date,Plot,Name,Phone,Email,Note\n';
     const rows = leads
       .map((l) =>
         [
@@ -49,6 +49,7 @@ export function PromoterPanelModal({
           l.plotId ?? 'General',
           `"${l.name.replace(/"/g, '""')}"`,
           `"${l.phone}"`,
+          `"${(l.email ?? '').replace(/"/g, '""')}"`,
           `"${l.note.replace(/"/g, '""')}"`,
         ].join(',')
       )
@@ -261,6 +262,11 @@ export function PromoterPanelModal({
                         <div className="font-bold text-slate-900">
                           {lead.name} ·{' '}
                           <span className="text-emerald-700">{lead.phone}</span>
+                          {lead.email ? (
+                            <span className="font-normal text-slate-500">
+                              {' '}· {lead.email}
+                            </span>
+                          ) : null}
                         </div>
                         <div className="mt-0.5 text-slate-600">
                           {lead.plotId ? `Plot #${lead.plotId}` : 'General enquiry'}

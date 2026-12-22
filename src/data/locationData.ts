@@ -9,9 +9,9 @@ export const PROJECT_INFO = {
   locationFull: 'Padalam Junction, GST Road (NH-32), Chengalpattu District, Tamil Nadu 603308',
   dtcpNumber: 'DTCP Approved · 248/206',
   reraStatus: 'RERA Registered',
-  /** Replace with Growth Town promoter WhatsApp number before publishing */
-  whatsappNumber: '919876543210',
-  phoneDisplay: '+91 98765 43210',
+  /** Growth Town promoter WhatsApp number */
+  whatsappNumber: '919150128421',
+  phoneDisplay: '+91 91501 28421',
   defaultRates: {
     PREMIUM: 2590,
     'A-BLOCK': 2490,
