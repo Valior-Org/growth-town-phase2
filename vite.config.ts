@@ -8,7 +8,7 @@ function buildPrerenderedBody(siteUrl: string): string {
   return `
     <div style="max-width:1200px;margin:0 auto;padding:24px 16px;font-family:Inter,system-ui,sans-serif;color:#131e19;line-height:1.55;">
       <header style="border-bottom:1px solid #e5e2d9;padding-bottom:16px;margin-bottom:20px;">
-        <h1 style="font-size:28px;font-weight:800;margin:0 0 6px;">Growth Town – Phase 2: DTCP-Approved Residential Plots in Padalam, GST Road (Chengalpattu)</h1>
+        <h1 style="font-size:28px;font-weight:800;margin:0 0 6px;">Residential Plots for Sale in Padalam – Growth Town</h1>
         <p style="margin:0;color:#475569;font-size:14px;">6.32 acres · 176 plots (157,519 sq.ft total) · DTCP Approved 248/206 · Padalam Junction, Madurantakam Taluk, Chengalpattu District, Tamil Nadu 603308 · WhatsApp: +91 91501 28421</p>
         <nav aria-label="Primary sections" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:14px;font-size:13px;font-weight:600;">
           <a href="#map-viewport">Interactive 2D/3D Map</a>
@@ -119,7 +119,7 @@ function buildStaticJsonLd(siteUrl: string): string {
       },
     ],
   };
-  return `<script type="application/ld+json">${JSON.stringify(graph)}</script>`;
+  return `<script id="gt-ld-json" type="application/ld+json">${JSON.stringify(graph)}</script>`;
 }
 
 function createSeoBuildPlugin(mode: string): Plugin {
@@ -146,12 +146,12 @@ function createSeoBuildPlugin(mode: string): Plugin {
         `<meta property="og:type" content="website" />`,
         `<meta property="og:site_name" content="Growth Town" />`,
         `<meta property="og:locale" content="en_IN" />`,
-        `<meta property="og:title" content="Growth Town Phase 2 | DTCP Plots for Sale in Padalam, GST Road" />`,
-        `<meta property="og:description" content="Explore 176 DTCP-approved (248/206) plots at Growth Town Phase 2 in Padalam, Madurantakam Taluk, Chengalpattu near GST Road (NH-32). Exact sq.ft (157,519 sq.ft), interactive 2D/3D layout & PDF brochure." />`,
+        `<meta property="og:title" content="Growth Town | Residential Plots for Sale in Padalam" />`,
+        `<meta property="og:description" content="Explore Growth Town residential plots near Padalam Junction, Chengalpattu. View current prices, available plots, interactive 3D layouts and book a site visit." />`,
         `<meta property="og:url" content="${siteUrl}/" />`,
         `<meta name="twitter:card" content="summary" />`,
-        `<meta name="twitter:title" content="Growth Town Phase 2 | DTCP Plots in Padalam, GST Road" />`,
-        `<meta name="twitter:description" content="176 DTCP-approved residential plots (6.32 acres, 157,519 sq.ft) near Padalam Junction, Madurantakam & Chengalpattu. Interactive 2D/3D layout & live availability." />`,
+        `<meta name="twitter:title" content="Growth Town | Residential Plots for Sale in Padalam" />`,
+        `<meta name="twitter:description" content="Explore Growth Town residential plots near Padalam Junction, Chengalpattu. View current prices, available plots, interactive 3D layouts and book a site visit." />`,
         allowIndexing ? buildStaticJsonLd(siteUrl) : '',
         gtmId
           ? `<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');</script>`
@@ -200,6 +200,9 @@ function createSeoBuildPlugin(mode: string): Plugin {
         '  Cache-Control: public, max-age=300',
         '',
         '/sitemap.xml',
+        '  Cache-Control: public, max-age=3600',
+        '',
+        '/llms.txt',
         '  Cache-Control: public, max-age=3600',
         '',
         '/',

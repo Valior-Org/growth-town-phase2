@@ -6,6 +6,7 @@ import {
   Layers,
   MapPin,
   MessageCircle,
+  Phone,
   RotateCw,
   Search,
   Share2,
@@ -42,6 +43,7 @@ import { PlotInventoryTable } from './components/PlotInventoryTable';
 import { CorridorGuideSection } from './components/CorridorGuideSection';
 import { LocationSection } from './components/LocationSection';
 import { FaqAndDisclosure } from './components/FaqAndDisclosure';
+import { SeoHead } from './components/SeoHead';
 import { StructuredData } from './components/StructuredData';
 import { BrochureModal } from './components/BrochureModal';
 import { PromoterPanelModal } from './components/PromoterPanelModal';
@@ -344,6 +346,12 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#f4f2ec] text-[#131e19]">
+      <SeoHead
+        title="Growth Town | Residential Plots for Sale in Padalam"
+        description="Explore Growth Town residential plots near Padalam Junction, Chengalpattu. View current prices, available plots, interactive 3D layouts and book a site visit."
+        path="/"
+        modifiedTime="2026-12-23"
+      />
       <StructuredData plots={enrichedPlots} />
       {/* Architectural Sticky Header */}
       <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur-md">
@@ -370,10 +378,13 @@ export function App() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="truncate font-display text-base font-extrabold tracking-tight text-[#131e19] sm:text-lg">
+                <a
+                  href="#map-viewport"
+                  className="truncate font-display text-base font-extrabold tracking-tight text-[#131e19] sm:text-lg"
+                >
                   {PROJECT_INFO.brandName}{' '}
                   <span className="text-[#145a3e]">{PROJECT_INFO.phase}</span>
-                </h1>
+                </a>
                 <span className="hidden rounded border border-[#d6c297] bg-[#fbf8f0] px-1.5 py-0.5 text-[10px] font-bold text-[#8a6423] lg:inline-flex">
                   DTCP 248/206
                 </span>
@@ -470,6 +481,16 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-[1600px] px-3 py-3 sm:px-6 sm:py-4">
+        {/* Crisp single H1 aligned with prerendered HTML & search intent */}
+        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 className="font-display text-base font-extrabold tracking-tight text-[#131e19] sm:text-xl">
+            Residential Plots for Sale in Padalam – Growth Town
+          </h1>
+          <p className="text-[11px] text-stone-500 sm:text-xs">
+            6.32 Acres · 176 Plots (157,519 sq.ft) · DTCP 248/206 · Madurantakam Taluk, Chengalpattu
+          </p>
+        </div>
+
         {/* Mobile Compact Quick Filter Row (keeps 3D map right near the fold!) */}
         <div className="mb-2.5 flex items-center gap-2 md:hidden">
           <button
@@ -1103,10 +1124,19 @@ export function App() {
               Download Brochure
             </button>
             <a
+              href={`tel:${PROJECT_INFO.phoneDisplay.replace(/\s+/g, '')}`}
+              onClick={() => trackEvent('click_call', { placement: 'footer' })}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 font-semibold text-[#131e19] hover:bg-stone-50"
+            >
+              <Phone className="h-4 w-4 text-[#145a3e]" />
+              Call
+            </a>
+            <a
               href={buildWhatsAppUrl(
                 PROJECT_INFO.whatsappNumber,
                 'Hi! I would like to book a site visit for Growth Town Phase 2 near Padalam Junction.'
               )}
+              onClick={() => trackEvent('click_whatsapp', { placement: 'footer' })}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#145a3e] px-4 py-2 font-bold text-white shadow-sm hover:bg-[#0f4831]"
