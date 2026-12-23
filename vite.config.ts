@@ -168,40 +168,13 @@ function createSeoBuildPlugin(mode: string): Plugin {
       const distDir = path.resolve(process.cwd(), 'dist');
       if (!fs.existsSync(distDir)) return;
 
-      // 1. Environment-gated robots.txt (explicitly allow search & AI crawlers in production)
+      // 1. Environment-gated robots.txt (single clean rule allowing all search & AI crawlers)
       const robotsTxt = allowIndexing
         ? [
             'User-agent: *',
             'Allow: /',
             'Disallow: /admin/',
             'Disallow: /api/',
-            '',
-            'User-agent: Googlebot',
-            'Allow: /',
-            '',
-            'User-agent: Bingbot',
-            'Allow: /',
-            '',
-            'User-agent: OAI-SearchBot',
-            'Allow: /',
-            '',
-            'User-agent: GPTBot',
-            'Allow: /',
-            '',
-            'User-agent: ChatGPT-User',
-            'Allow: /',
-            '',
-            'User-agent: PerplexityBot',
-            'Allow: /',
-            '',
-            'User-agent: ClaudeBot',
-            'Allow: /',
-            '',
-            'User-agent: Applebot',
-            'Allow: /',
-            '',
-            'User-agent: Applebot-Extended',
-            'Allow: /',
             '',
             `Sitemap: ${siteUrl}/sitemap.xml`,
             '',
