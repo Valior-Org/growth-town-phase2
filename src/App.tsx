@@ -39,6 +39,7 @@ import { LayoutMap2D } from './components/LayoutMap2D';
 import { PlotDetailPanel } from './components/PlotDetailPanel';
 import { AmenitiesSection } from './components/AmenitiesSection';
 import { PlotInventoryTable } from './components/PlotInventoryTable';
+import { CorridorGuideSection } from './components/CorridorGuideSection';
 import { LocationSection } from './components/LocationSection';
 import { FaqAndDisclosure } from './components/FaqAndDisclosure';
 import { StructuredData } from './components/StructuredData';
@@ -1063,6 +1064,9 @@ export function App() {
           onLocatePlot={handleSelectPlot}
         />
 
+        {/* Padalam, Madurantakam, Chengalpattu & GST Road Corridor Guide */}
+        <CorridorGuideSection onOpenBrochure={() => setBrochureOpen(true)} />
+
         {/* Location Advantages (Padalam Junction) */}
         <LocationSection />
 
@@ -1081,6 +1085,14 @@ export function App() {
             <div className="mt-0.5 text-stone-400">
               {PROJECT_INFO.dtcpNumber} · {PROJECT_INFO.reraStatus} · {PROJECT_INFO.tagline}
             </div>
+            <nav aria-label="Footer navigation" className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-[#145a3e]">
+              <a href="#map-viewport" className="hover:underline">Interactive Map</a>
+              <a href="#inventory" className="hover:underline">Available Plots</a>
+              <a href="#amenities" className="hover:underline">Amenities</a>
+              <a href="#corridor-guide" className="hover:underline">Corridor Guide</a>
+              <a href="#nearby" className="hover:underline">Nearby Places</a>
+              <a href="#faq" className="hover:underline">FAQ</a>
+            </nav>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button

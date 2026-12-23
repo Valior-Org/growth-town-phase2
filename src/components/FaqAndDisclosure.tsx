@@ -1,18 +1,22 @@
 import { ChevronDown, Info } from 'lucide-react';
 import { PROJECT_INFO } from '../data/locationData';
 
-const FAQS = [
+export const PROJECT_FAQS = [
   {
     q: 'Where is Growth Town – Phase 2 located?',
-    a: 'Growth Town – Phase 2 is located near Padalam Junction along the GST Road (NH-32) corridor in Chengalpattu District, Tamil Nadu (PIN 603308), with direct road access from the Padalam Junction link road and proximity to Padalam Railway Station.',
+    a: 'Growth Town – Phase 2 is located near Padalam Junction along the GST Road (NH-32) corridor in Madurantakam Taluk, Chengalpattu District, Tamil Nadu (PIN 603308), with direct access via Padalam Junction Road and proximity to Padalam Railway Station (~0.8 km).',
   },
   {
-    q: 'What approval does Growth Town – Phase 2 hold?',
-    a: 'The brochure references DTCP Approval 248/206 and RERA registration. Buyers should independently verify the official DTCP layout order and exact RERA registration number before booking or registration.',
+    q: 'What approval and survey details apply to Growth Town – Phase 2?',
+    a: 'The brochure covers 6.32 acres in Madurantakam Taluk (Survey Nos. 125/1, 125/2A–2B, 125/3A–3D, 125/4, 125/5A–5C, 126/1, 126/2A–2E, 126/3, 126/4A–4C, 126/5, 126/8A & 126/8B) and references DTCP Approval 248/206 and RERA registration. Buyers should independently verify the official DTCP layout order and exact RERA registration ID before booking or registration.',
   },
   {
     q: 'How many plots and blocks are in the layout?',
     a: 'The layout contains 176 plots (numbered #1 to #176, totaling 157,519 sq.ft) organized into Premium corner/main-road plots (25), A-Block (91), B-Block (59), and C-Block (1), along with two dedicated parks (Park-1 and Park-2), an Owner’s Use parcel, TANGEDCO utility space, and a Local Body area.',
+  },
+  {
+    q: 'How is connectivity to Madurantakam, Chengalpattu, GST Road, and Mahindra World City?',
+    a: 'Growth Town Phase 2 sits directly off the NH-32 (GST Road) corridor via the Padalam Junction flyover/underpass, connecting southward toward Madurantakam (~11 km) and northward toward Chengalpattu (~15 km), Mahindra World City, and Chennai International Airport (~54 km). Proposed regional projects such as Global City Madurantakam should be checked against official government updates.',
   },
   {
     q: 'What are the road widths inside Growth Town – Phase 2?',
@@ -24,7 +28,7 @@ const FAQS = [
   },
   {
     q: 'Do I need to install an app or log in to inspect plots?',
-    a: 'No. Every plot’s dimensions, road width, facing, estimated price, and current availability are freely readable in the HTML inventory table, the instant 2D SVG map, and the interactive 3D layout right in your browser.',
+    a: 'No. Every plot’s area, road width, facing, estimated price, and current availability are freely readable in the HTML inventory table, the instant 2D SVG map, and the interactive 3D layout right in your browser.',
   },
 ];
 
@@ -40,7 +44,7 @@ export function FaqAndDisclosure() {
             Frequently asked questions
           </h2>
           <div className="mt-5 divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200/90 bg-white">
-            {FAQS.map((item) => (
+            {PROJECT_FAQS.map((item) => (
               <details key={item.q} className="group">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-bold text-[#131e19] transition hover:bg-[#faf9f6]">
                   <span>{item.q}</span>
@@ -59,21 +63,27 @@ export function FaqAndDisclosure() {
           <div>
             <div className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] text-[#8a6423] uppercase">
               <Info className="h-3.5 w-3.5" />
-              About & Disclosure
+              About &amp; Disclosure
             </div>
             <h3 className="mt-2 font-display text-lg font-extrabold text-[#131e19]">
-              Project Developer & Digital Platform
+              Project Developer &amp; Digital Platform
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-stone-600">
               <strong>Growth Town – Phase 2</strong> (near Padalam Junction, GST Road / NH-32)
               is a plotted development by <strong>VIP Housing</strong>. This interactive 2D/3D
-              property explorer is operated as an authorised digital marketing preview by{' '}
+              property explorer is operated as an authorised digital marketing platform by{' '}
               <strong>VALIOR</strong>.
             </p>
             <dl className="mt-4 divide-y divide-stone-200/80 border-y border-stone-200/80 text-xs">
               <div className="flex justify-between py-2">
                 <dt className="text-stone-500">Approval Reference</dt>
                 <dd className="font-semibold text-[#131e19]">{PROJECT_INFO.dtcpNumber}</dd>
+              </div>
+              <div className="flex justify-between py-2">
+                <dt className="text-stone-500">Total Extent</dt>
+                <dd className="font-semibold tabular-nums text-[#131e19]">
+                  6.32 Acres · 157,519 sq.ft
+                </dd>
               </div>
               <div className="flex justify-between py-2">
                 <dt className="text-stone-500">RERA Status</dt>
@@ -84,20 +94,19 @@ export function FaqAndDisclosure() {
               <div className="flex justify-between py-2">
                 <dt className="text-stone-500">Location</dt>
                 <dd className="text-right font-semibold text-[#131e19]">
-                  Padalam, Chengalpattu 603308
+                  Padalam, Madurantakam, Chengalpattu 603308
                 </dd>
               </div>
               <div className="flex justify-between py-2">
                 <dt className="text-stone-500">Last Layout Review</dt>
-                <dd className="font-semibold tabular-nums text-[#131e19]">22 Dec 2026</dd>
+                <dd className="font-semibold tabular-nums text-[#131e19]">23 Dec 2026</dd>
               </div>
             </dl>
           </div>
           <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
-            Information on this preview environment is indicative and does not guarantee
-            property appreciation or represent proposed public infrastructure as completed.
-            Verify all legal documents, survey dimensions, and final pricing directly with
-            the developer before purchase.
+            Information shown is indicative and does not guarantee property appreciation or
+            represent proposed public infrastructure as completed. Verify all legal documents,
+            survey dimensions, and final pricing directly with the developer before purchase.
           </p>
         </aside>
       </div>

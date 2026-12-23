@@ -42,7 +42,22 @@ export default {
       });
     }
 
-    // 3. Apex production domain: serve static assets with build-configured headers
-    return env.ASSETS.fetch(request);
+    // 3. Block common private/admin probes on production cleanly
+    if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/wp-admin')) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: { 'X-Robots-Tag': 'noindex, nofollow' },
+      });
+    }
+
+    // 4. Apex production domain: serve assets with indexing fully enabled
+    const assetRes = await env.ASSETS.fetch(request);
+    const headers = new Headers(assetRes.headers);
+    headers.delete('X-Robots-Tag');
+    return new Response(assetRes.body, {
+      status: assetRes.status,
+      statusText: assetRes.statusText,
+      headers,
+    });
   },
 };

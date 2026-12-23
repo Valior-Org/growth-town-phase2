@@ -1,6 +1,7 @@
 import { SITE_CONFIG } from '../config/siteConfig';
 import { PROJECT_INFO } from '../data/locationData';
 import type { PlotEnriched } from '../types';
+import { PROJECT_FAQS } from './FaqAndDisclosure';
 
 interface StructuredDataProps {
   plots: PlotEnriched[];
@@ -30,8 +31,24 @@ export function StructuredData({ plots }: StructuredDataProps) {
         name: 'Growth Town',
         alternateName: 'Growth Town by VIP Housing',
         description:
-          'Residential plotted development near Padalam Junction, GST Road (NH-32), Chengalpattu District, Tamil Nadu. Marketed via VALIOR authorised digital platform.',
+          'DTCP-approved (248/206) residential plotted development near Padalam Junction, Madurantakam Taluk, GST Road (NH-32), Chengalpattu District, Tamil Nadu. Marketed via VALIOR authorised digital platform.',
         url: `${siteUrl}/`,
+        telephone: '+91-91501-28421',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: 'Near Padalam Junction, GST Road (NH-32)',
+          addressLocality: 'Padalam, Madurantakam Taluk',
+          addressRegion: 'Tamil Nadu',
+          postalCode: '603308',
+          addressCountry: 'IN',
+        },
+        areaServed: [
+          'Padalam',
+          'Madurantakam',
+          'Chengalpattu',
+          'GST Road Corridor',
+          'Tamil Nadu',
+        ],
       },
       {
         '@type': 'WebSite',
@@ -53,16 +70,16 @@ export function StructuredData({ plots }: StructuredDataProps) {
           {
             '@type': 'ListItem',
             position: 2,
-            name: `${PROJECT_INFO.brandName} ${PROJECT_INFO.phase}`,
+            name: `${PROJECT_INFO.brandName} ${PROJECT_INFO.phase} – Padalam Plots`,
             item: `${siteUrl}/#inventory`,
           },
         ],
       },
       {
         '@type': 'RealEstateListing',
-        name: `${PROJECT_INFO.brandName} – ${PROJECT_INFO.phase} Residential Plots`,
+        name: `${PROJECT_INFO.brandName} – ${PROJECT_INFO.phase} DTCP Residential Plots in Padalam`,
         description:
-          'DTCP-approved (248/206) residential plots near Padalam Junction, GST Road (NH-32), Chengalpattu District, Tamil Nadu. Interactive 2D and 3D plot layout with transparent availability.',
+          '6.32-acre DTCP-approved (248/206) residential plotted layout with 176 plots (157,519 sq.ft total) near Padalam Junction, Madurantakam Taluk, Chengalpattu District on GST Road (NH-32).',
         url: `${siteUrl}/`,
         ...(minPrice && maxPrice
           ? {
@@ -76,6 +93,17 @@ export function StructuredData({ plots }: StructuredDataProps) {
               },
             }
           : {}),
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: PROJECT_FAQS.map((item) => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.a,
+          },
+        })),
       },
     ],
   };
