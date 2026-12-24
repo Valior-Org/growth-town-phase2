@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, Crosshair, RotateCcw, Search, X } from 'lucide-react';
 import type { PlotBlock, PlotEnriched, PlotFacing, PlotStatus } from '../types';
 import { BLOCK_META, STATUS_META, formatINR, formatLakhs } from '../utils/format';
@@ -29,6 +29,15 @@ export function PlotInventoryTable({
   const [sortAsc, setSortAsc] = useState(true);
   const [showAllRows, setShowAllRows] = useState(false);
   const [compareIds, setCompareIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) return;
+    const timer = window.setTimeout(() => {
+      trackEvent('search_plot', { button_location: 'inventory_table', query_length: q.length });
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   const basePlots = useMemo(
     () => plots.filter((p) => matchedIds.has(p.id)),
@@ -109,7 +118,7 @@ export function PlotInventoryTable({
       if (prev.includes(id)) return prev.filter((x) => x !== id);
       if (prev.length >= 3) return prev;
       const next = [...prev, id];
-      trackEvent('compare_plots', { count: next.length });
+      trackEvent('apply_plot_filter', { filter_type: 'compare', filter_value: next.length, button_location: 'inventory_table' });
       return next;
     });
   };
@@ -164,7 +173,11 @@ export function PlotInventoryTable({
                 aria-pressed={active}
                 onClick={() => {
                   setStatusFilter(item.key);
-                  trackEvent('filter_plots', { filter: 'inventory_status', value: item.key });
+                  trackEvent('apply_plot_filter', {
+                    filter_type: 'inventory_status',
+                    filter_value: item.key,
+                    button_location: 'inventory_table',
+                  });
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold tabular-nums transition ${
                   active
@@ -199,7 +212,15 @@ export function PlotInventoryTable({
 
           <select
             value={blockFilter}
-            onChange={(e) => setBlockFilter(e.target.value as PlotBlock | 'ALL')}
+            onChange={(e) => {
+              const val = e.target.value as PlotBlock | 'ALL';
+              setBlockFilter(val);
+              trackEvent('apply_plot_filter', {
+                filter_type: 'block',
+                filter_value: val,
+                button_location: 'inventory_table',
+              });
+            }}
             aria-label="Filter by block"
             className="rounded-lg border border-stone-200 bg-[#faf9f6] px-2.5 py-1.5 text-xs font-medium text-stone-700 outline-none focus:border-[#145a3e] focus:bg-white focus:ring-2 focus:ring-[#145a3e]/15"
           >

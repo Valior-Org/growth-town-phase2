@@ -137,6 +137,17 @@ function createSeoBuildPlugin(mode: string): Plugin {
         ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
         : 'noindex, nofollow, noarchive';
 
+      // Approved Google-provided GTM snippet (never emit deprecated GTM-W67ZXJLC)
+      const gtmSnippet =
+        siteEnv === 'production' && gtmId && gtmId !== 'GTM-W67ZXJLC'
+          ? `<script async src="https://www.googletagmanager.com/gtm.js?id=${gtmId}"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>`
+          : '';
+
       const headTags = [
         `<meta name="robots" content="${robotsContent}" />`,
         `<meta name="googlebot" content="${robotsContent}" />`,
@@ -153,14 +164,12 @@ function createSeoBuildPlugin(mode: string): Plugin {
         `<meta name="twitter:title" content="Growth Town | Residential Plots for Sale in Padalam" />`,
         `<meta name="twitter:description" content="Explore Growth Town residential plots near Padalam Junction, Chengalpattu. View current prices, available plots, interactive 3D layouts and book a site visit." />`,
         allowIndexing ? buildStaticJsonLd(siteUrl) : '',
-        gtmId
-          ? `<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');</script>`
-          : '',
       ]
         .filter(Boolean)
         .join('\n    ');
 
       return html
+        .replace('<!-- GTM_HEAD_SNIPPET -->', gtmSnippet)
         .replace('<!-- SEO_ENV_TAGS -->', headTags)
         .replace('<!-- SEO_PRERENDER_BODY -->', allowIndexing ? buildPrerenderedBody(siteUrl) : '');
     },

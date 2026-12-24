@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { LOCATION_CATEGORIES } from '../data/locationData';
 import type { LocationCategory } from '../types';
+import { trackEvent } from '../utils/analytics';
 
 function CategoryIcon({ icon }: { icon: LocationCategory['icon'] }) {
   const cls = 'h-4 w-4 text-[#145a3e]';
@@ -80,6 +81,13 @@ export function LocationSection() {
                   </div>
                   <a
                     href={`https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}`}
+                    onClick={() =>
+                      trackEvent('get_directions', {
+                        landmark_name: item.name,
+                        category: cat.id,
+                        button_location: 'location_section',
+                      })
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-[#faf9f6] px-2.5 py-1 text-[11px] font-semibold text-[#145a3e] transition hover:border-[#145a3e]/40 hover:bg-[#f0f6f3]"

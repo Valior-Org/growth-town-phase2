@@ -237,8 +237,17 @@ export function App() {
     e.preventDefault();
     const cleaned = Number(searchText.trim().replace('#', ''));
     if (Number.isInteger(cleaned) && PLOTS.some((p) => p.id === cleaned)) {
-      setSelectedPlotId(cleaned);
+      trackEvent('search_plot', {
+        plot_number: cleaned,
+        search_found: true,
+        button_location: 'header_search',
+      });
+      handleSelectPlot(cleaned);
     } else {
+      trackEvent('search_plot', {
+        search_found: false,
+        button_location: 'header_search',
+      });
       showToast('Enter a valid plot number (1 – 176)');
     }
   };
@@ -258,12 +267,16 @@ export function App() {
       if (id !== null) {
         const plot = enrichedPlots.find((p) => p.id === id);
         if (plot) {
-          trackEvent('select_plot', {
-            plot_id: id,
+          const plotParams = {
+            plot_number: id,
+            plot_size_sqft: plot.areaSqFt,
             block: plot.block,
-            status: plot.status,
             facing: plot.facing,
-          });
+            price_inr: plot.totalPrice,
+            availability: plot.status,
+          };
+          trackEvent('select_plot', plotParams);
+          trackEvent('view_plot_details', plotParams);
         }
       }
     },
@@ -277,7 +290,17 @@ export function App() {
       createdAt: new Date().toISOString(),
     };
     setLeads((prev) => [record, ...prev]);
-    trackEvent('submit_enquiry', { plot_id: lead.plotId, lead_source: 'callback_form' });
+    const isBrochure = lead.note.toLowerCase().includes('brochure');
+    trackEvent('generate_lead', {
+      plot_number: lead.plotId,
+      lead_source: isBrochure ? 'brochure_pdf_form' : 'callback_site_visit_form',
+    });
+    if (!isBrochure) {
+      trackEvent('book_site_visit', {
+        plot_number: lead.plotId,
+        button_location: 'plot_detail_panel',
+      });
+    }
     showToast('Enquiry saved to Promoter Panel');
   };
 
@@ -292,6 +315,10 @@ export function App() {
     if (plotId) url.searchParams.set('plot', String(plotId));
     else url.searchParams.delete('plot');
     const str = url.toString();
+    trackEvent('share_property', {
+      plot_number: plotId ?? null,
+      share_type: plotId ? 'single_plot' : 'full_layout',
+    });
     try {
       await navigator.clipboard.writeText(str);
       showToast(plotId ? `Copied link for Plot #${plotId}` : 'Copied layout link');
@@ -329,8 +356,10 @@ export function App() {
   const toggleAvailableQuick = () => {
     if (onlyAvailableActive) {
       setActiveStatuses(new Set(['available', 'booked', 'sold']));
+      trackEvent('apply_plot_filter', { filter_type: 'availability', filter_value: 'all', button_location: 'quick_toggle' });
     } else {
       setActiveStatuses(new Set(['available']));
+      trackEvent('apply_plot_filter', { filter_type: 'availability', filter_value: 'available', button_location: 'quick_toggle' });
     }
   };
 
@@ -673,7 +702,9 @@ export function App() {
               onClick={() => {
                 const next = mapEngine === '3d' ? '2d' : '3d';
                 setMapEngine(next);
-                trackEvent('switch_map_mode', { mode: next });
+                trackEvent(next === '3d' ? 'switch_3d_view' : 'switch_2d_view', {
+                  button_location: 'mobile_toolbar',
+                });
               }}
               className="shrink-0 rounded-xl border border-[#145a3e] bg-[#f0f6f3] px-3 py-1.5 text-xs font-bold text-[#145a3e]"
             >
@@ -805,7 +836,7 @@ export function App() {
                   type="button"
                   onClick={() => {
                     setMapEngine('2d');
-                    trackEvent('switch_map_mode', { mode: '2d' });
+                    trackEvent('switch_2d_view', { button_location: 'desktop_toolbar' });
                   }}
                   className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     mapEngine === '2d'
@@ -820,7 +851,7 @@ export function App() {
                   onClick={() => {
                     setMapEngine('3d');
                     triggerView('aerial');
-                    trackEvent('switch_map_mode', { mode: '3d' });
+                    trackEvent('switch_3d_view', { button_location: 'desktop_toolbar' });
                   }}
                   className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     mapEngine === '3d' && viewMode === 'aerial'
@@ -1154,6 +1185,7 @@ export function App() {
           PROJECT_INFO.whatsappNumber,
           'Hi! I saw the 3D layout for Growth Town Phase 2 (Padalam Junction) and want plot details.'
         )}
+        onClick={() => trackEvent('click_whatsapp', { button_location: 'floating_button' })}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WhatsApp"

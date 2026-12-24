@@ -54,7 +54,7 @@ export function CalculatorsSection() {
 
   const switchTab = (next: CalcTab) => {
     setTab(next);
-    trackEvent('use_calculator', { calculator_type: next });
+    trackEvent('apply_plot_filter', { filter_type: 'calculator_tab', filter_value: next });
   };
 
   return (

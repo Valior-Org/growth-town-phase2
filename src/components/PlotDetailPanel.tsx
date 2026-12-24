@@ -21,6 +21,7 @@ import {
   formatINR,
   formatLakhs,
 } from '../utils/format';
+import { trackEvent } from '../utils/analytics';
 
 interface PlotDetailPanelProps {
   selectedPlot: PlotEnriched | null;
@@ -151,6 +152,9 @@ export function PlotDetailPanel({
                 PROJECT_INFO.whatsappNumber,
                 `Hi, I am interested in Growth Town Phase 2 plots near Padalam Junction. Please share available plot details and price sheet.`
               )}
+              onClick={() =>
+                trackEvent('click_whatsapp', { button_location: 'plot_inspector_empty' })
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#145a3e] px-2.5 py-2 text-[11px] font-semibold text-white transition hover:bg-[#0f4831]"
@@ -317,6 +321,17 @@ export function PlotDetailPanel({
       <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
         <a
           href={buildWhatsAppUrl(PROJECT_INFO.whatsappNumber, waMsg)}
+          onClick={() =>
+            trackEvent('click_whatsapp', {
+              button_location: 'plot_detail_panel',
+              plot_number: selectedPlot.id,
+              plot_size_sqft: selectedPlot.areaSqFt,
+              block: selectedPlot.block,
+              facing: selectedPlot.facing,
+              price_inr: selectedPlot.totalPrice,
+              availability: selectedPlot.status,
+            })
+          }
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#145a3e] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f4831] active:scale-[0.99]"

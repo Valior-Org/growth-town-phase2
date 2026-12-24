@@ -88,7 +88,11 @@ export function BrochureModal({ open, onClose, onAddLead }: BrochureModalProps) 
       email: cleanEmail,
       note: 'Brochure PDF download request',
     });
-    trackEvent('download_brochure', { asset_name: 'brochure_pdf', lead_captured: true });
+    trackEvent('download_brochure', {
+      asset_name: 'brochure_pdf',
+      button_location: 'brochure_modal',
+      lead_captured: true,
+    });
     triggerBrochureDownload();
     setSubmitted(true);
   };
