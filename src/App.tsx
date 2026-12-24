@@ -5,7 +5,6 @@ import {
   Filter,
   Layers,
   MapPin,
-  MessageCircle,
   Phone,
   RotateCw,
   Search,
@@ -47,6 +46,7 @@ import { SeoHead } from './components/SeoHead';
 import { StructuredData } from './components/StructuredData';
 import { BrochureModal } from './components/BrochureModal';
 import { PromoterPanelModal } from './components/PromoterPanelModal';
+import { WhatsAppIcon } from './components/WhatsAppIcon';
 
 const LayoutScene3D = lazy(() =>
   import('./components/LayoutScene3D').then((m) => ({ default: m.LayoutScene3D }))
@@ -387,24 +387,19 @@ export function App() {
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
           {/* Brand */}
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-[#faf9f6] sm:h-10 sm:w-10">
-              <svg viewBox="0 0 40 40" className="h-6 w-6 sm:h-7 sm:w-7" fill="none">
-                <path
-                  d="M8 22L20 10L32 22"
-                  stroke="#3d4957"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M11 30H29"
-                  stroke="#145a3e"
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                />
-                <circle cx="20" cy="23" r="2.8" fill="#145a3e" />
-              </svg>
-            </div>
+            <a
+              href="#map-viewport"
+              className="flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200/80 bg-[#fcfaf5] px-1.5 sm:h-11"
+              aria-label="Growth Town – Phase 2 Home"
+            >
+              <img
+                src="/growth-town-logo.png"
+                alt="Growth Town – Phase 2 logo"
+                width={64}
+                height={42}
+                className="h-8 w-auto object-contain sm:h-9"
+              />
+            </a>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <a
@@ -1172,7 +1167,7 @@ export function App() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#145a3e] px-4 py-2 font-bold text-white shadow-sm hover:bg-[#0f4831]"
             >
-              <MessageCircle className="h-4 w-4" />
+              <WhatsAppIcon className="h-4 w-4 shrink-0" />
               WhatsApp {PROJECT_INFO.phoneDisplay}
             </a>
           </div>
@@ -1189,9 +1184,9 @@ export function App() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WhatsApp"
-        className="fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#145a3e] text-white shadow-lg ring-4 ring-[#145a3e]/15 transition hover:scale-105 hover:bg-[#0f4831] sm:right-5 sm:bottom-5 sm:h-13 sm:w-13"
+        className="fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-lg ring-1 ring-stone-200/80 transition hover:scale-105 sm:right-5 sm:bottom-5 sm:h-14 sm:w-14"
       >
-        <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6" />
+        <WhatsAppIcon className="h-10 w-10 sm:h-12 sm:w-12" />
       </a>
 
       {/* Modals */}

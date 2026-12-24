@@ -83,6 +83,8 @@ export default {
       url.pathname === '/sitemap.xml' ||
       url.pathname === '/llms.txt' ||
       url.pathname === '/Growth-Town-Brochure.pdf' ||
+      url.pathname === '/growth-town-logo.png' ||
+      url.pathname === '/whatsapp.svg' ||
       url.pathname.startsWith('/assets/');
 
     if (!isKnownRoute) {

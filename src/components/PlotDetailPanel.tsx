@@ -6,7 +6,6 @@ import {
   FileImage,
   Home,
   MapPin,
-  MessageCircle,
   PhoneCall,
   Share2,
   X,
@@ -22,6 +21,7 @@ import {
   formatLakhs,
 } from '../utils/format';
 import { trackEvent } from '../utils/analytics';
+import { WhatsAppIcon } from './WhatsAppIcon';
 
 interface PlotDetailPanelProps {
   selectedPlot: PlotEnriched | null;
@@ -159,7 +159,7 @@ export function PlotDetailPanel({
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#145a3e] px-2.5 py-2 text-[11px] font-semibold text-white transition hover:bg-[#0f4831]"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
+              <WhatsAppIcon className="h-4 w-4 shrink-0" />
               WhatsApp
             </a>
           </div>
@@ -336,7 +336,7 @@ export function PlotDetailPanel({
           rel="noopener noreferrer"
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#145a3e] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f4831] active:scale-[0.99]"
         >
-          <MessageCircle className="h-4 w-4" />
+          <WhatsAppIcon className="h-4.5 w-4.5 shrink-0" />
           Enquire on WhatsApp
         </a>
         <button
