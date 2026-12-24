@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowUpRight,
   Calculator,
   Check,
   ChevronDown,
-  FileImage,
+  Compass,
   Home,
   MapPin,
   PhoneCall,
@@ -32,7 +33,6 @@ interface PlotDetailPanelProps {
   onChangeStatus: (id: number, status: PlotStatus) => void;
   onAddLead: (lead: Omit<LeadRecord, 'id' | 'createdAt'>) => void;
   onSharePlot: (id: number) => void;
-  onOpenBrochure: () => void;
 }
 
 export function PlotDetailPanel({
@@ -44,7 +44,6 @@ export function PlotDetailPanel({
   onChangeStatus,
   onAddLead,
   onSharePlot,
-  onOpenBrochure,
 }: PlotDetailPanelProps) {
   const [showEmi, setShowEmi] = useState(false);
   const [downPct, setDownPct] = useState(20);
@@ -84,86 +83,73 @@ export function PlotDetailPanel({
 
   if (!selectedPlot) {
     return (
-      <aside className="flex h-full flex-col rounded-2xl border border-stone-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(20,33,28,0.05)]">
-        <div className="border-b border-stone-100 pb-4">
-          <div className="text-[10px] font-bold tracking-[0.12em] text-[#145a3e] uppercase">
-            Plot Inspector
+      <aside className="flex h-full flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_24px_60px_-24px_rgba(17,19,21,0.24)] ring-1 ring-black/6">
+        <div className="border-b border-neutral-100 px-6 pt-6 pb-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-[#111315]">
+              Select a plot
+            </h2>
+            <span className="text-xs font-medium tabular-nums text-neutral-400">
+              {availablePlots.length} open
+            </span>
           </div>
-          <h2 className="mt-1 font-display text-xl font-extrabold tracking-tight text-[#131e19]">
-            Select plot
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-stone-600">
-            Tap any plot on the 3D layout to fly in and inspect dimensions,
-            road facing, and price.
+          <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+            Tap a plot on the layout or pick one below to view pricing and specs.
           </p>
         </div>
 
-        <div className="mt-4 flex flex-1 flex-col min-h-0">
-          <div className="mb-2.5 flex items-center justify-between">
-            <span className="text-[11px] font-bold tracking-wider text-stone-500 uppercase">
-              Available ({availablePlots.length})
-            </span>
-            <span className="text-[11px] font-medium text-[#145a3e]">
-              Tap to focus
-            </span>
+        {availablePlots.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-8 py-12 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
+              <Compass className="h-5 w-5" strokeWidth={1.5} />
+            </div>
+            <p className="mt-4 text-sm font-semibold text-[#111315]">
+              No matching available plots
+            </p>
+            <p className="mt-1 max-w-[220px] text-xs leading-relaxed text-neutral-400">
+              Switch back to Available or widen your filters above to browse open units.
+            </p>
           </div>
-          <div className="grid max-h-[300px] grid-cols-4 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-6 lg:max-h-[calc(100vh-390px)] lg:grid-cols-4">
+        ) : (
+          <ul className="flex-1 divide-y divide-neutral-100 overflow-y-auto px-3 py-2">
             {availablePlots.map((plot) => (
-              <button
-                key={plot.id}
-                type="button"
-                onClick={() => onSelectPlot(plot.id)}
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#faf9f6] px-2 py-1.5 text-xs font-semibold tabular-nums text-[#131e19] transition hover:border-[#145a3e] hover:bg-[#f0f6f3] active:scale-95"
-                title={`${BLOCK_META[plot.block].label} · ${plot.facing} facing · ${formatLakhs(plot.totalPrice)}`}
-              >
-                <span
-                  className="h-2 w-2 shrink-0 rounded-sm border border-black/15"
-                  style={{ backgroundColor: BLOCK_META[plot.block].swatch }}
-                />
-                <span>{plot.id}</span>
-              </button>
+              <li key={plot.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectPlot(plot.id)}
+                  className="group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-neutral-50 active:scale-[0.99]"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="h-8 w-1 shrink-0 rounded-full"
+                      style={{ backgroundColor: BLOCK_META[plot.block].swatch }}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-display text-sm font-bold tabular-nums text-[#111315]">
+                          #{plot.id}
+                        </span>
+                        <span className="truncate text-[11px] font-medium text-neutral-400">
+                          {BLOCK_META[plot.block].shortLabel}
+                        </span>
+                      </div>
+                      <div className="text-[11px] tabular-nums text-neutral-500">
+                        {plot.areaSqFt.toLocaleString('en-IN')} sq.ft · {plot.facing}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="font-display text-sm font-semibold tabular-nums text-[#111315]">
+                      {formatLakhs(plot.totalPrice)}
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-neutral-300 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#111315]" />
+                  </div>
+                </button>
+              </li>
             ))}
-            {availablePlots.length === 0 && (
-              <p className="col-span-full py-4 text-center text-xs text-stone-500">
-                No available plots match your current filters.
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-4 rounded-xl border border-stone-200/80 bg-[#f8f6f1] p-3.5 text-xs">
-          <div className="font-semibold text-[#131e19]">
-            Site visit & brochure
-          </div>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-stone-600">
-            Free cab pickup from Padalam Junction or Chengalpattu station.
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onOpenBrochure}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-[11px] font-semibold text-[#131e19] transition hover:bg-stone-50"
-            >
-              <FileImage className="h-3.5 w-3.5 text-[#145a3e]" />
-              Brochure
-            </button>
-            <a
-              href={buildWhatsAppUrl(
-                PROJECT_INFO.whatsappNumber,
-                `Hi, I am interested in Growth Town Phase 2 plots near Padalam Junction. Please share available plot details and price sheet.`
-              )}
-              onClick={() =>
-                trackEvent('click_whatsapp', { button_location: 'plot_inspector_empty' })
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#145a3e] px-2.5 py-2 text-[11px] font-semibold text-white transition hover:bg-[#0f4831]"
-            >
-              <WhatsAppIcon className="h-4 w-4 shrink-0" />
-              WhatsApp
-            </a>
-          </div>
-        </div>
+          </ul>
+        )}
       </aside>
     );
   }
@@ -173,30 +159,36 @@ export function PlotDetailPanel({
   const waMsg = `Hi! I am interested in Plot #${selectedPlot.id} (${blockMeta.label}) at Growth Town Phase 2, near Padalam Junction.\n• Size: ${selectedPlot.dimensions} (${selectedPlot.areaSqFt} sq.ft / ${selectedPlot.areaCents.toFixed(2)} cents)\n• Facing: ${selectedPlot.facing} (${selectedPlot.roadWidthFt} ft road)\n• Status: ${statusMeta.label}\n• Est. Price: ${formatLakhs(selectedPlot.totalPrice)} (${formatINR(selectedPlot.ratePerSqFt)}/sq.ft)\nPlease share site visit details.`;
 
   return (
-    <aside className="flex h-full flex-col overflow-y-auto rounded-2xl border border-stone-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(20,33,28,0.05)]">
+    <aside className="flex h-full flex-col overflow-y-auto rounded-[24px] bg-white p-6 shadow-[0_24px_60px_-24px_rgba(17,19,21,0.24)] ring-1 ring-black/6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-stone-100 pb-3.5">
+      <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-4">
         <div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-2 text-xs font-medium">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.pillClass}`}
+              className={
+                selectedPlot.status === 'available'
+                  ? 'text-emerald-700'
+                  : selectedPlot.status === 'booked'
+                  ? 'text-amber-700'
+                  : 'text-neutral-400'
+              }
             >
-              <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
               {statusMeta.label}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#faf9f6] px-2.5 py-0.5 text-[11px] font-semibold text-stone-700">
+            <span className="text-neutral-300">·</span>
+            <span className="inline-flex items-center gap-1.5 text-neutral-500">
               <span
-                className="h-2 w-2 rounded-sm border border-black/15"
+                className="h-2 w-2 rounded-full border border-black/15"
                 style={{ backgroundColor: blockMeta.swatch }}
               />
               {blockMeta.label}
             </span>
           </div>
-          <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight tabular-nums text-[#131e19]">
+          <h2 className="mt-1.5 font-display text-3xl font-bold tracking-[-0.03em] tabular-nums text-[#111315]">
             Plot #{selectedPlot.id}
           </h2>
           {selectedPlot.highlight && (
-            <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[#145a3e]">
+            <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#4c779e]">
               <MapPin className="h-3 w-3 shrink-0" />
               {selectedPlot.highlight}
             </p>
@@ -207,7 +199,7 @@ export function PlotDetailPanel({
             type="button"
             title="Copy share link for this plot"
             onClick={() => onSharePlot(selectedPlot.id)}
-            className="rounded-lg border border-stone-200 p-2 text-stone-500 transition hover:bg-stone-50 hover:text-[#131e19]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-[#111315]"
           >
             <Share2 className="h-4 w-4" />
           </button>
@@ -215,110 +207,79 @@ export function PlotDetailPanel({
             type="button"
             title="Close plot details"
             onClick={() => onSelectPlot(null)}
-            className="rounded-lg border border-stone-200 p-2 text-stone-500 transition hover:bg-stone-50 hover:text-[#131e19]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-[#111315]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Price Ledger */}
-      <div className="mt-3.5 rounded-xl border border-stone-200/90 bg-[#f8f6f1] p-3.5">
-        <div className="flex items-baseline justify-between gap-3">
-          <div>
-            <div className="text-[10px] font-bold tracking-[0.1em] text-stone-500 uppercase">
-              Estimated Price
-            </div>
-            <div className="mt-0.5 font-display text-3xl font-extrabold tracking-tight tabular-nums text-[#131e19]">
-              {formatLakhs(selectedPlot.totalPrice)}
-            </div>
+      {/* Clean Editorial Price Strip */}
+      <div className="flex items-baseline justify-between gap-3 border-b border-neutral-100 py-4">
+        <div>
+          <div className="text-[11px] font-medium text-neutral-400">
+            Estimated Price
           </div>
-          <div className="text-right">
-            <div className="text-[10px] font-bold tracking-[0.1em] text-stone-500 uppercase">
-              Rate / sq.ft
-            </div>
-            <div className="mt-0.5 text-base font-bold tabular-nums text-[#145a3e]">
-              {formatINR(selectedPlot.ratePerSqFt)}
-            </div>
+          <div className="mt-0.5 font-display text-3xl font-bold tracking-tight tabular-nums text-[#111315]">
+            {formatLakhs(selectedPlot.totalPrice)}
+          </div>
+          <div className="mt-0.5 text-[11px] tabular-nums text-neutral-400">
+            {formatINR(selectedPlot.totalPrice)}
           </div>
         </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-2 text-[11px] text-stone-600 tabular-nums">
-          <span>{formatINR(selectedPlot.totalPrice)}</span>
-          <div className="flex items-center gap-1.5">
-            {selectedPlot.isCorner && (
-              <span className="rounded bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                Corner
-              </span>
-            )}
-            {selectedPlot.isMainRoad && (
-              <span className="rounded bg-emerald-100/80 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900">
-                {selectedPlot.secondaryRoadWidthFt
-                  ? `${Math.max(selectedPlot.roadWidthFt, selectedPlot.secondaryRoadWidthFt)} ft Road`
-                  : `${selectedPlot.roadWidthFt} ft Road`}
-              </span>
-            )}
+        <div className="text-right">
+          <div className="text-[11px] font-medium text-neutral-400">
+            Per sq.ft
           </div>
+          <div className="mt-0.5 font-display text-base font-bold tabular-nums text-[#111315]">
+            {formatINR(selectedPlot.ratePerSqFt)}
+          </div>
+          {(selectedPlot.isCorner || selectedPlot.isMainRoad) && (
+            <div className="mt-1 text-[11px] font-medium text-[#4c779e]">
+              {selectedPlot.isCorner ? 'Corner' : ''}
+              {selectedPlot.isCorner && selectedPlot.isMainRoad ? ' · ' : ''}
+              {selectedPlot.isMainRoad ? 'Main Road' : ''}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Hairline 2×2 Architectural Spec Table */}
-      <div className="mt-3 grid grid-cols-2 divide-x divide-y divide-stone-200/80 overflow-hidden rounded-xl border border-stone-200/90 bg-white">
-        <div className="p-3">
-          <div className="text-[10px] font-bold tracking-wider text-stone-400 uppercase">
-            Dimensions
-          </div>
-          <div className="mt-0.5 text-sm font-bold tabular-nums text-[#131e19]">
+      {/* Clean Hairline Spec Rows */}
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-neutral-100 py-4 text-xs">
+        <div>
+          <dt className="text-neutral-400">Dimensions</dt>
+          <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[#111315]">
             {selectedPlot.dimensions}
-          </div>
+          </dd>
         </div>
-        <div className="p-3">
-          <div className="text-[10px] font-bold tracking-wider text-stone-400 uppercase">
-            Area
-          </div>
-          <div className="mt-0.5 text-sm font-bold tabular-nums text-[#131e19]">
+        <div>
+          <dt className="text-neutral-400">Area</dt>
+          <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[#111315]">
             {selectedPlot.areaSqFt.toLocaleString('en-IN')} sq.ft
-          </div>
-          <div className="text-[11px] tabular-nums text-stone-500">
-            {selectedPlot.areaCents.toFixed(2)} cents
-          </div>
+            <span className="ml-1 text-[11px] font-normal text-neutral-400">
+              ({selectedPlot.areaCents.toFixed(2)}¢)
+            </span>
+          </dd>
         </div>
-        <div className="p-3">
-          <div className="text-[10px] font-bold tracking-wider text-stone-400 uppercase">
-            Facing
-          </div>
-          <div className="mt-0.5 text-sm font-bold text-[#131e19]">
+        <div>
+          <dt className="text-neutral-400">Facing</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-[#111315]">
             {selectedPlot.facing}
-          </div>
+          </dd>
         </div>
-        <div className="p-3">
-          <div className="text-[10px] font-bold tracking-wider text-stone-400 uppercase">
-            Road Width
-          </div>
-          <div className="mt-0.5 text-sm font-bold tabular-nums text-[#131e19]">
+        <div>
+          <dt className="text-neutral-400">Road Width</dt>
+          <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[#111315]">
             {selectedPlot.roadWidthFt} ft
             {selectedPlot.secondaryRoadWidthFt
               ? ` × ${selectedPlot.secondaryRoadWidthFt} ft`
               : ''}
-          </div>
+          </dd>
         </div>
-      </div>
+      </dl>
 
-      {/* 3D Dream Home Preview */}
-      <button
-        type="button"
-        onClick={onToggleDreamHome}
-        className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
-          showDreamHome
-            ? 'border-[#b5893a] bg-amber-50/70 text-amber-950'
-            : 'border-stone-200 bg-[#faf9f6] text-[#131e19] hover:border-stone-300 hover:bg-stone-100/70'
-        }`}
-      >
-        <Home className="h-4 w-4" />
-        {showDreamHome ? 'Hide 3D Dream Home' : 'Preview 3D Villa on This Plot'}
-      </button>
-
-      {/* Primary WhatsApp + Callback Actions */}
-      <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+      {/* Primary Actions */}
+      <div className="mt-4 space-y-2">
         <a
           href={buildWhatsAppUrl(PROJECT_INFO.whatsappNumber, waMsg)}
           onClick={() =>
@@ -334,29 +295,44 @@ export function PlotDetailPanel({
           }
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#145a3e] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f4831] active:scale-[0.99]"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#111315] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-neutral-800 active:scale-[0.99] sm:min-h-0"
         >
-          <WhatsAppIcon className="h-4.5 w-4.5 shrink-0" />
+          <WhatsAppIcon className="h-4 w-4 shrink-0" />
           Enquire on WhatsApp
         </a>
-        <button
-          type="button"
-          onClick={() => setShowCallback((v) => !v)}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-[#131e19] transition hover:bg-stone-50"
-        >
-          <PhoneCall className="h-3.5 w-3.5 text-[#145a3e]" />
-          Request Callback / Site Visit
-        </button>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCallback((v) => !v)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#f3f4f6] px-3 py-2 text-xs font-medium text-[#111315] transition hover:bg-neutral-200"
+          >
+            <PhoneCall className="h-3.5 w-3.5" />
+            Site Visit
+          </button>
+          <button
+            type="button"
+            onClick={onToggleDreamHome}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition ${
+              showDreamHome
+                ? 'bg-[#4c779e] text-white'
+                : 'bg-[#f3f4f6] text-[#111315] hover:bg-neutral-200'
+            }`}
+          >
+            <Home className="h-3.5 w-3.5" />
+            {showDreamHome ? 'Hide Villa' : '3D Villa'}
+          </button>
+        </div>
       </div>
 
       {/* Inline Callback Form */}
       {showCallback && (
         <form
           onSubmit={handleLeadSubmit}
-          className="mt-2.5 rounded-xl border border-stone-200 bg-[#f8f6f1] p-3"
+          className="mt-3 rounded-2xl bg-neutral-50 p-3.5 ring-1 ring-neutral-200/70"
         >
           {leadSaved ? (
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#145a3e]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
               <Check className="h-4 w-4" />
               Saved! Our team will contact you about Plot #{selectedPlot.id}.
             </div>
@@ -368,7 +344,7 @@ export function PlotDetailPanel({
                 placeholder="Your name"
                 value={leadName}
                 onChange={(e) => setLeadName(e.target.value)}
-                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-[#131e19] outline-none focus:border-[#145a3e]"
+                className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-[16px] text-[#111315] outline-none focus:border-[#111315] sm:py-2 sm:text-xs"
               />
               <input
                 type="tel"
@@ -376,18 +352,18 @@ export function PlotDetailPanel({
                 placeholder="Mobile number (WhatsApp)"
                 value={leadPhone}
                 onChange={(e) => setLeadPhone(e.target.value)}
-                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-[#131e19] outline-none focus:border-[#145a3e]"
+                className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-[16px] text-[#111315] outline-none focus:border-[#111315] sm:py-2 sm:text-xs"
               />
               <input
                 type="text"
-                placeholder="Preferred visit date / note (optional)"
+                placeholder="Preferred visit date (optional)"
                 value={leadNote}
                 onChange={(e) => setLeadNote(e.target.value)}
-                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-[#131e19] outline-none focus:border-[#145a3e]"
+                className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-[16px] text-[#111315] outline-none focus:border-[#111315] sm:py-2 sm:text-xs"
               />
               <button
                 type="submit"
-                className="w-full rounded-lg bg-[#131e19] py-2 text-xs font-semibold text-white transition hover:bg-stone-800"
+                className="w-full rounded-full bg-[#111315] py-2 text-xs font-semibold text-white transition hover:bg-neutral-800"
               >
                 Save Enquiry for Plot #{selectedPlot.id}
               </button>
@@ -396,30 +372,30 @@ export function PlotDetailPanel({
         </form>
       )}
 
-      {/* Collapsible EMI Calculator */}
-      <div className="mt-2.5 rounded-xl border border-stone-200/80 bg-[#faf9f6]">
+      {/* Collapsible EMI Estimator */}
+      <div className="mt-3 border-t border-neutral-100 pt-3">
         <button
           type="button"
           onClick={() => setShowEmi((v) => !v)}
-          className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-stone-700"
+          className="flex w-full items-center justify-between py-1 text-xs font-medium text-neutral-600 transition hover:text-[#111315]"
         >
           <span className="inline-flex items-center gap-1.5">
-            <Calculator className="h-3.5 w-3.5 text-stone-500" />
+            <Calculator className="h-3.5 w-3.5 text-neutral-400" />
             EMI Estimator
             <ChevronDown
-              className={`h-3.5 w-3.5 text-stone-400 transition-transform ${showEmi ? 'rotate-180' : ''}`}
+              className={`h-3.5 w-3.5 text-neutral-400 transition-transform ${showEmi ? 'rotate-180' : ''}`}
             />
           </span>
-          <span className="font-bold tabular-nums text-[#145a3e]">
+          <span className="font-semibold tabular-nums text-[#111315]">
             {formatINR(Math.round(emiValue))}/mo
           </span>
         </button>
         {showEmi && (
-          <div className="space-y-2.5 border-t border-stone-200/70 p-3.5 text-xs">
+          <div className="mt-2 space-y-2.5 rounded-xl bg-neutral-50 p-3.5 text-xs">
             <label className="block">
-              <div className="flex justify-between text-stone-600">
+              <div className="flex justify-between text-neutral-500">
                 <span>Down Payment</span>
-                <span className="font-semibold tabular-nums text-[#131e19]">
+                <span className="font-semibold tabular-nums text-[#111315]">
                   {downPct}%
                 </span>
               </div>
@@ -430,13 +406,13 @@ export function PlotDetailPanel({
                 step={5}
                 value={downPct}
                 onChange={(e) => setDownPct(Number(e.target.value))}
-                className="mt-1 w-full accent-[#145a3e]"
+                className="mt-1 w-full accent-[#111315]"
               />
             </label>
             <label className="block">
-              <div className="flex justify-between text-stone-600">
+              <div className="flex justify-between text-neutral-500">
                 <span>Interest Rate</span>
-                <span className="font-semibold tabular-nums text-[#131e19]">
+                <span className="font-semibold tabular-nums text-[#111315]">
                   {ratePct.toFixed(1)}%
                 </span>
               </div>
@@ -447,13 +423,13 @@ export function PlotDetailPanel({
                 step={0.5}
                 value={ratePct}
                 onChange={(e) => setRatePct(Number(e.target.value))}
-                className="mt-1 w-full accent-[#145a3e]"
+                className="mt-1 w-full accent-[#111315]"
               />
             </label>
             <label className="block">
-              <div className="flex justify-between text-stone-600">
+              <div className="flex justify-between text-neutral-500">
                 <span>Tenure</span>
-                <span className="font-semibold tabular-nums text-[#131e19]">
+                <span className="font-semibold tabular-nums text-[#111315]">
                   {tenureYrs} yrs
                 </span>
               </div>
@@ -464,20 +440,18 @@ export function PlotDetailPanel({
                 step={1}
                 value={tenureYrs}
                 onChange={(e) => setTenureYrs(Number(e.target.value))}
-                className="mt-1 w-full accent-[#145a3e]"
+                className="mt-1 w-full accent-[#111315]"
               />
             </label>
           </div>
         )}
       </div>
 
-      {/* Subtle Live Promoter Status Switcher */}
-      <div className="mt-auto pt-3.5">
-        <div className="border-t border-stone-100 pt-3">
-          <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-stone-400 uppercase">
-            Quick Status Update
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
+      {/* Subtle Bottom Status Switcher */}
+      <div className="mt-auto pt-4">
+        <div className="flex items-center justify-between gap-2 border-t border-neutral-100 pt-3">
+          <span className="text-[11px] font-medium text-neutral-400">Status</span>
+          <div className="flex items-center gap-1">
             {(['available', 'booked', 'sold'] as PlotStatus[]).map((st) => {
               const active = selectedPlot.status === st;
               return (
@@ -485,10 +459,10 @@ export function PlotDetailPanel({
                   key={st}
                   type="button"
                   onClick={() => onChangeStatus(selectedPlot.id, st)}
-                  className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                     active
-                      ? STATUS_META[st].activeClass
-                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                      ? 'bg-[#111315] text-white'
+                      : 'text-neutral-500 hover:bg-neutral-100 hover:text-[#111315]'
                   }`}
                 >
                   {STATUS_META[st].label}

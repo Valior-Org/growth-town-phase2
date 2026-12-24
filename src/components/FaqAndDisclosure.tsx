@@ -1,5 +1,4 @@
-import { ChevronDown, Info } from 'lucide-react';
-import { PROJECT_INFO } from '../data/locationData';
+import { Plus } from 'lucide-react';
 
 export const PROJECT_FAQS = [
   {
@@ -32,83 +31,47 @@ export const PROJECT_FAQS = [
   },
 ];
 
+/**
+ * Centered single-column FAQ accordion following standard UI readability principles:
+ * optimal ~68ch line measure, item-owned bottom rules (no stretched grid borders),
+ * and native smooth +/- affordance.
+ */
 export function FaqAndDisclosure() {
   return (
-    <section id="faq" className="scroll-mt-20 border-t border-stone-200/80 py-10">
-      <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
-        <div>
-          <div className="text-[10px] font-bold tracking-[0.14em] text-[#145a3e] uppercase">
-            Buyer Questions · Factual Answers
-          </div>
-          <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.02em] text-[#131e19] sm:text-3xl">
+    <section
+      id="faq"
+      className="scroll-mt-24 border-t border-neutral-200 py-16 sm:py-24"
+    >
+      <div className="mx-auto max-w-3xl">
+        <div className="text-center">
+          <h2 className="font-display text-3xl font-bold leading-[1.1] tracking-[-0.03em] text-[#111315] sm:text-4xl">
             Frequently asked questions
           </h2>
-          <div className="mt-5 divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200/90 bg-white">
-            {PROJECT_FAQS.map((item) => (
-              <details key={item.q} className="group">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-bold text-[#131e19] transition hover:bg-[#faf9f6]">
-                  <span>{item.q}</span>
-                  <ChevronDown className="h-4 w-4 shrink-0 text-stone-400 transition-transform group-open:rotate-180" />
-                </summary>
-                <p className="border-t border-stone-100 bg-[#faf9f6] px-5 py-3.5 text-xs leading-relaxed text-stone-600">
-                  {item.a}
-                </p>
-              </details>
-            ))}
-          </div>
+          <p className="mt-2.5 text-sm text-neutral-500">
+            Clear answers on location, approvals, road widths, pricing, and visiting Growth Town – Phase 2.
+          </p>
         </div>
 
-        {/* Entity Relationship & Legal Verification Disclosure */}
-        <aside className="flex flex-col justify-between rounded-2xl border border-stone-200/90 bg-[#f8f6f1] p-5">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] text-[#8a6423] uppercase">
-              <Info className="h-3.5 w-3.5" />
-              About &amp; Disclosure
-            </div>
-            <h3 className="mt-2 font-display text-lg font-extrabold text-[#131e19]">
-              Project Developer &amp; Digital Platform
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-stone-600">
-              <strong>Growth Town – Phase 2</strong> (near Padalam Junction, GST Road / NH-32)
-              is a plotted development by <strong>VIP Housing</strong>. This interactive 2D/3D
-              property explorer is operated as an authorised digital marketing platform by{' '}
-              <strong>VALIOR</strong>.
-            </p>
-            <dl className="mt-4 divide-y divide-stone-200/80 border-y border-stone-200/80 text-xs">
-              <div className="flex justify-between py-2">
-                <dt className="text-stone-500">Approval Reference</dt>
-                <dd className="font-semibold text-[#131e19]">{PROJECT_INFO.dtcpNumber}</dd>
-              </div>
-              <div className="flex justify-between py-2">
-                <dt className="text-stone-500">Total Extent</dt>
-                <dd className="font-semibold tabular-nums text-[#131e19]">
-                  6.32 Acres · 157,519 sq.ft
-                </dd>
-              </div>
-              <div className="flex justify-between py-2">
-                <dt className="text-stone-500">RERA Status</dt>
-                <dd className="font-semibold text-[#131e19]">
-                  {PROJECT_INFO.reraStatus} (verify ID)
-                </dd>
-              </div>
-              <div className="flex justify-between py-2">
-                <dt className="text-stone-500">Location</dt>
-                <dd className="text-right font-semibold text-[#131e19]">
-                  Padalam, Madurantakam, Chengalpattu 603308
-                </dd>
-              </div>
-              <div className="flex justify-between py-2">
-                <dt className="text-stone-500">Last Layout Review</dt>
-                <dd className="font-semibold tabular-nums text-[#131e19]">23 Dec 2026</dd>
-              </div>
-            </dl>
-          </div>
-          <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
-            Information shown is indicative and does not guarantee property appreciation or
-            represent proposed public infrastructure as completed. Verify all legal documents,
-            survey dimensions, and final pricing directly with the developer before purchase.
-          </p>
-        </aside>
+        <div className="mt-10 border-t border-neutral-200">
+          {PROJECT_FAQS.map((item) => (
+            <details
+              key={item.q}
+              name="growth-town-faq"
+              className="group border-b border-neutral-200"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left text-[15px] font-medium text-[#111315] transition hover:text-[#4c779e] [&::-webkit-details-marker]:hidden">
+                <span>{item.q}</span>
+                <Plus
+                  className="h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-200 group-open:rotate-45 group-open:text-[#111315]"
+                  strokeWidth={1.75}
+                />
+              </summary>
+              <p className="max-w-2xl pb-5 pr-8 text-sm leading-relaxed text-neutral-500">
+                {item.a}
+              </p>
+            </details>
+          ))}
+        </div>
       </div>
     </section>
   );

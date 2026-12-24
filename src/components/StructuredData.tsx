@@ -108,7 +108,7 @@ export function StructuredData({ plots }: StructuredDataProps) {
               '@type': 'ListItem',
               position: 2,
               name: `${PROJECT_INFO.brandName} ${PROJECT_INFO.phase} – Padalam Plots`,
-              item: `${siteUrl}/#inventory`,
+              item: `${siteUrl}/#map-viewport`,
             },
           ],
         },

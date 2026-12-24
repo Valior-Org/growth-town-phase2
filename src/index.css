@@ -9,12 +9,14 @@
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
-    background-color: #f4f2ec;
-    color: #131e19;
+    background-color: #ffffff;
+    color: #111315;
   }
   body {
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
+    background-color: #ffffff;
+    color: #111315;
   }
 }
 
@@ -32,4 +34,16 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Serene sky-steel architectural hero fading smoothly into pure white */
+.hero-atmosphere {
+  background: linear-gradient(
+    180deg,
+    #4c779e 0%,
+    #6893b8 32%,
+    #9cb9d2 62%,
+    #e2ebf3 83%,
+    #ffffff 100%
+  );
 }

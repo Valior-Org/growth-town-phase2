@@ -1,15 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Compass,
-  FileImage,
+  FileText,
   Filter,
   Layers,
-  MapPin,
   Phone,
   RotateCw,
   Search,
-  Share2,
-  SlidersHorizontal,
   Sun,
   Sunset,
   X,
@@ -38,7 +35,6 @@ import { trackEvent } from './utils/analytics';
 import { LayoutMap2D } from './components/LayoutMap2D';
 import { PlotDetailPanel } from './components/PlotDetailPanel';
 import { AmenitiesSection } from './components/AmenitiesSection';
-import { PlotInventoryTable } from './components/PlotInventoryTable';
 import { CorridorGuideSection } from './components/CorridorGuideSection';
 import { LocationSection } from './components/LocationSection';
 import { FaqAndDisclosure } from './components/FaqAndDisclosure';
@@ -76,18 +72,18 @@ export function App() {
     loadJson(STORAGE_LEADS_KEY, [])
   );
 
-  // Filters
+  // Single unified filter state — defaults to Available plots
   const [activeStatuses, setActiveStatuses] = useState<Set<PlotStatus>>(
-    () => new Set(['available', 'booked', 'sold'])
+    () => new Set(['available'])
   );
   const [selectedBlock, setSelectedBlock] = useState<PlotBlock | 'ALL'>('ALL');
   const [selectedFacing, setSelectedFacing] = useState<PlotFacing | 'ALL'>('ALL');
   const [mainRoadOnly, setMainRoadOnly] = useState(false);
   const [cornerOnly, setCornerOnly] = useState(false);
   const [searchText, setSearchText] = useState('');
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // Enriched plots combining base geometry + live status + live rate/price
+  // Enriched plots combining exact PDF geometry/areas + live status + live rate/price
   const enrichedPlots: PlotEnriched[] = useMemo(() => {
     return PLOTS.map((p) => {
       const status = statusOverrides[p.id] ?? p.defaultStatus;
@@ -150,43 +146,52 @@ export function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
-    if (selectedPlotId !== null) url.searchParams.set('plot', String(selectedPlotId));
-    else url.searchParams.delete('plot');
+    if (selectedPlotId !== null) {
+      url.searchParams.set('plot', String(selectedPlotId));
+    } else {
+      url.searchParams.delete('plot');
+    }
     window.history.replaceState({}, '', url.toString());
   }, [selectedPlotId]);
 
-  // Persist promoter state
   useEffect(() => {
-    localStorage.setItem(STORAGE_STATUS_KEY, JSON.stringify(statusOverrides));
+    try {
+      localStorage.setItem(STORAGE_STATUS_KEY, JSON.stringify(statusOverrides));
+    } catch {
+      /* ignore */
+    }
   }, [statusOverrides]);
+
   useEffect(() => {
-    localStorage.setItem(STORAGE_RATES_KEY, JSON.stringify(blockRates));
+    try {
+      localStorage.setItem(STORAGE_RATES_KEY, JSON.stringify(blockRates));
+    } catch {
+      /* ignore */
+    }
   }, [blockRates]);
+
   useEffect(() => {
-    localStorage.setItem(STORAGE_LEADS_KEY, JSON.stringify(leads));
+    try {
+      localStorage.setItem(STORAGE_LEADS_KEY, JSON.stringify(leads));
+    } catch {
+      /* ignore */
+    }
   }, [leads]);
 
-  // Reset Dream Home preview when switching away from plot
-  useEffect(() => {
-    if (selectedPlotId === null) setShowDreamHome(false);
-  }, [selectedPlotId]);
-
-  // Status counts (overall layout)
   const counts = useMemo(() => {
     let available = 0;
     let booked = 0;
     let sold = 0;
     for (const p of enrichedPlots) {
-      if (p.status === 'available') available++;
-      else if (p.status === 'booked') booked++;
-      else sold++;
+      if (p.status === 'available') available += 1;
+      else if (p.status === 'booked') booked += 1;
+      else sold += 1;
     }
     return { total: enrichedPlots.length, available, booked, sold };
   }, [enrichedPlots]);
 
-  // Filtered plot IDs
   const matchedIds = useMemo(() => {
-    const q = searchText.trim().replace('#', '');
+    const q = searchText.trim().replace(/^#/, '');
     const set = new Set<number>();
     for (const p of enrichedPlots) {
       if (!activeStatuses.has(p.status)) continue;
@@ -210,14 +215,14 @@ export function App() {
     searchText,
   ]);
 
+  const selectedPlot = useMemo(
+    () => (selectedPlotId !== null ? enrichedPlots.find((p) => p.id === selectedPlotId) ?? null : null),
+    [enrichedPlots, selectedPlotId]
+  );
+
   const availableMatchingPlots = useMemo(
     () => enrichedPlots.filter((p) => p.status === 'available' && matchedIds.has(p.id)),
     [enrichedPlots, matchedIds]
-  );
-
-  const selectedPlot = useMemo(
-    () => enrichedPlots.find((p) => p.id === selectedPlotId) ?? null,
-    [enrichedPlots, selectedPlotId]
   );
 
   const toggleStatusFilter = (st: PlotStatus) => {
@@ -229,36 +234,13 @@ export function App() {
       } else {
         next.add(st);
       }
+      trackEvent('apply_plot_filter', {
+        filter_type: 'status',
+        filter_value: [...next].sort().join(','),
+        button_location: 'unified_filter_bar',
+      });
       return next;
     });
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = Number(searchText.trim().replace('#', ''));
-    if (Number.isInteger(cleaned) && PLOTS.some((p) => p.id === cleaned)) {
-      trackEvent('search_plot', {
-        plot_number: cleaned,
-        search_found: true,
-        button_location: 'header_search',
-      });
-      handleSelectPlot(cleaned);
-    } else {
-      trackEvent('search_plot', {
-        search_found: false,
-        button_location: 'header_search',
-      });
-      showToast('Enter a valid plot number (1 – 176)');
-    }
-  };
-
-  const handleUpdateStatus = (id: number, status: PlotStatus) => {
-    setStatusOverrides((prev) => ({ ...prev, [id]: status }));
-    showToast(`Plot #${id} marked as ${STATUS_META[status].label}`);
-  };
-
-  const handleUpdateRate = (block: PlotBlock, rate: number) => {
-    setBlockRates((prev) => ({ ...prev, [block]: rate }));
   };
 
   const handleSelectPlot = useCallback(
@@ -282,6 +264,34 @@ export function App() {
     },
     [enrichedPlots]
   );
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = Number(searchText.trim().replace('#', ''));
+    if (Number.isInteger(cleaned) && PLOTS.some((p) => p.id === cleaned)) {
+      trackEvent('search_plot', {
+        plot_number: cleaned,
+        search_found: true,
+        button_location: 'unified_filter_bar',
+      });
+      handleSelectPlot(cleaned);
+    } else {
+      trackEvent('search_plot', {
+        search_found: false,
+        button_location: 'unified_filter_bar',
+      });
+      showToast('Enter a valid plot number (1 – 176)');
+    }
+  };
+
+  const handleUpdateStatus = (id: number, status: PlotStatus) => {
+    setStatusOverrides((prev) => ({ ...prev, [id]: status }));
+    showToast(`Plot #${id} marked as ${STATUS_META[status].label}`);
+  };
+
+  const handleUpdateRate = (block: PlotBlock, rate: number) => {
+    setBlockRates((prev) => ({ ...prev, [block]: rate }));
+  };
 
   const handleAddLead = (lead: Omit<LeadRecord, 'id' | 'createdAt'>) => {
     const record: LeadRecord = {
@@ -331,738 +341,561 @@ export function App() {
     setViewMode(mode);
     setViewTrigger((c) => c + 1);
     setAutoRotate(false);
-    if (mode !== 'aerial' || selectedPlotId === null) {
-      if (mode === 'entrance' || mode === 'top') setShowDreamHome(false);
-    }
+    if (mode === 'entrance' || mode === 'top') setShowDreamHome(false);
   };
 
-  const scrollToNearby = () => {
-    const el = document.getElementById('nearby');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const activeFilterCount =
-    (activeStatuses.size < 3 ? 1 : 0) +
+  const extraFilterCount =
     (selectedBlock !== 'ALL' ? 1 : 0) +
     (selectedFacing !== 'ALL' ? 1 : 0) +
     (mainRoadOnly ? 1 : 0) +
     (cornerOnly ? 1 : 0) +
-    (budgetCap < maxPlotPrice ? 1 : 0) +
-    (searchText.trim().length > 0 ? 1 : 0);
-
-  const onlyAvailableActive =
-    activeStatuses.size === 1 && activeStatuses.has('available');
-
-  const toggleAvailableQuick = () => {
-    if (onlyAvailableActive) {
-      setActiveStatuses(new Set(['available', 'booked', 'sold']));
-      trackEvent('apply_plot_filter', { filter_type: 'availability', filter_value: 'all', button_location: 'quick_toggle' });
-    } else {
-      setActiveStatuses(new Set(['available']));
-      trackEvent('apply_plot_filter', { filter_type: 'availability', filter_value: 'available', button_location: 'quick_toggle' });
-    }
-  };
-
-  const resetFilters = () => {
-    setActiveStatuses(new Set(['available', 'booked', 'sold']));
-    setSelectedBlock('ALL');
-    setSelectedFacing('ALL');
-    setMainRoadOnly(false);
-    setCornerOnly(false);
-    setBudgetCap(maxPlotPrice);
-    setSearchText('');
-  };
+    (budgetCap < maxPlotPrice ? 1 : 0);
 
   return (
-    <div className="min-h-screen bg-[#f4f2ec] text-[#131e19]">
+    <div className="min-h-screen bg-white text-[#111315]">
       <SeoHead
         title="Growth Town | Residential Plots for Sale in Padalam"
         description="Explore Growth Town residential plots near Padalam Junction, Chengalpattu. View current prices, available plots, interactive 3D layouts and book a site visit."
         path="/"
-        modifiedTime="2026-12-23"
+        modifiedTime="2026-12-24"
       />
       <StructuredData plots={enrichedPlots} />
-      {/* Architectural Sticky Header */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
-          {/* Brand */}
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <a
-              href="#map-viewport"
-              className="flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200/80 bg-[#fcfaf5] px-1.5 sm:h-11"
-              aria-label="Growth Town – Phase 2 Home"
-            >
+
+      {/* ====================================================================
+          ATMOSPHERIC SKY-STEEL HERO + FLOATING MINIMAL NAVIGATION
+          Inspired by airy architectural monograph design — zero clutter
+         ==================================================================== */}
+      <div className="hero-atmosphere">
+        <header className="mx-auto flex max-w-[1440px] items-center justify-center px-4 pt-5 pb-3 sm:px-8 sm:pt-7">
+          {/* Center: Minimal Brand Wordmark + Logo */}
+          <a
+            href="#map-viewport"
+            className="flex items-center gap-2.5 text-white drop-shadow-[0_1px_8px_rgba(17,19,21,0.18)]"
+          >
+            <span className="flex h-8 w-auto items-center overflow-hidden rounded-lg bg-white/95 px-1.5 shadow-sm">
               <img
                 src="/growth-town-logo.png"
                 alt="Growth Town – Phase 2 logo"
-                width={64}
-                height={42}
-                className="h-8 w-auto object-contain sm:h-9"
+                width={52}
+                height={34}
+                className="h-6 w-auto object-contain"
               />
-            </a>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <a
-                  href="#map-viewport"
-                  className="truncate font-display text-base font-extrabold tracking-tight text-[#131e19] sm:text-lg"
-                >
-                  {PROJECT_INFO.brandName}{' '}
-                  <span className="text-[#145a3e]">{PROJECT_INFO.phase}</span>
-                </a>
-                <span className="hidden rounded border border-[#d6c297] bg-[#fbf8f0] px-1.5 py-0.5 text-[10px] font-bold text-[#8a6423] lg:inline-flex">
-                  DTCP 248/206
-                </span>
-                <span className="hidden rounded border border-stone-200 bg-[#faf9f6] px-1.5 py-0.5 text-[10px] font-semibold text-stone-600 xl:inline-flex">
-                  {PROJECT_INFO.reraStatus}
-                </span>
-              </div>
-              <p className="truncate text-[11px] text-stone-500 sm:text-xs">
-                {PROJECT_INFO.locationShort} · GST Road (NH-32)
-              </p>
-            </div>
+            </span>
+            <span className="font-display text-sm font-bold tracking-tight">
+              {PROJECT_INFO.brandName}{' '}
+              <span className="font-medium text-white/85">{PROJECT_INFO.phase}</span>
+            </span>
+          </a>
+        </header>
+
+        {/* Centered Editorial Hero Headline */}
+        <section className="mx-auto max-w-[1440px] px-4 pt-3 pb-5 text-center sm:px-8 sm:pt-10 sm:pb-10">
+          <div className="text-[10px] font-medium tracking-[0.2em] text-white/85 uppercase sm:text-[11px]">
+            Padalam Junction · GST Road (NH-32)
           </div>
-
-          {/* Right: Unified Inventory Capsule + Actions */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-            {/* Compact Inventory Capsule on Mobile */}
-            <div className="flex items-center divide-x divide-stone-200 rounded-xl border border-stone-200/90 bg-[#faf9f6] text-[11px] tabular-nums md:hidden">
-              <span className="px-2 py-1 font-bold text-[#145a3e]">
-                {counts.available} Open
-              </span>
-              <span className="px-2 py-1 font-semibold text-stone-500">
-                {counts.sold} Sold
-              </span>
-            </div>
-
-            {/* Full Unified Inventory Ledger on Desktop */}
-            <div className="hidden items-center divide-x divide-stone-200 rounded-xl border border-stone-200/90 bg-[#faf9f6] text-xs tabular-nums md:flex">
-              <div className="px-3 py-1.5">
-                <strong className="font-display font-extrabold text-[#131e19]">
-                  {counts.total}
-                </strong>{' '}
-                <span className="text-stone-500">Total</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-3 py-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                <strong className="font-display font-extrabold text-[#145a3e]">
-                  {counts.available}
-                </strong>
-                <span className="text-stone-600">Available</span>
-              </div>
-              {counts.booked > 0 && (
-                <div className="flex items-center gap-1.5 px-3 py-1.5">
-                  <span className="h-2 w-2 rounded-full bg-amber-400" />
-                  <strong className="font-display font-extrabold text-amber-900">
-                    {counts.booked}
-                  </strong>
-                  <span className="text-stone-600">Booked</span>
-                </div>
-              )}
-              <div className="flex items-center gap-1.5 px-3 py-1.5">
-                <span className="h-2 w-2 rounded-full bg-slate-400" />
-                <strong className="font-display font-extrabold text-stone-700">
-                  {counts.sold}
-                </strong>
-                <span className="text-stone-500">Sold</span>
-              </div>
-            </div>
-
-            {/* Header Buttons */}
-            <button
-              type="button"
-              onClick={() => setBrochureOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#131e19] transition hover:bg-stone-50"
-              title="Download Growth Town Phase 2 PDF brochure"
-            >
-              <FileImage className="h-3.5 w-3.5 text-[#145a3e]" />
-              <span className="hidden sm:inline">Brochure</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleShare()}
-              className="hidden items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#131e19] transition hover:bg-stone-50 sm:inline-flex"
-              title="Copy shareable link"
-            >
-              <Share2 className="h-3.5 w-3.5 text-stone-600" />
-              <span className="hidden lg:inline">Share</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPromoterOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#131e19] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-800 sm:px-3"
-              title="Open Promoter Controls"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Promoter</span>
-              {leads.length > 0 && (
-                <span className="rounded-full bg-[#145a3e] px-1.5 text-[10px] font-bold text-white tabular-nums">
-                  {leads.length}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[1600px] px-3 py-3 sm:px-6 sm:py-4">
-        {/* Crisp single H1 aligned with prerendered HTML & search intent */}
-        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h1 className="font-display text-base font-extrabold tracking-tight text-[#131e19] sm:text-xl">
+          <h1 className="mx-auto mt-2 max-w-3xl font-display text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-white drop-shadow-[0_2px_18px_rgba(17,19,21,0.16)] sm:mt-3 sm:text-5xl lg:text-[54px]">
             Residential Plots for Sale in Padalam – Growth Town
           </h1>
-          <p className="text-[11px] text-stone-500 sm:text-xs">
-            6.32 Acres · 176 Plots (157,519 sq.ft) · DTCP 248/206 · Madurantakam Taluk, Chengalpattu
+          <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-white/90 sm:mt-3.5 sm:text-[15px]">
+            More Spacious. More Serene. DTCP-approved gated villa plots designed for lasting comfort.
           </p>
-        </div>
-
-        {/* Mobile Compact Quick Filter Row (keeps 3D map right near the fold!) */}
-        <div className="mb-2.5 flex items-center gap-2 md:hidden">
-          <button
-            type="button"
-            onClick={toggleAvailableQuick}
-            className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-              onlyAvailableActive
-                ? 'border-[#145a3e] bg-[#145a3e] text-white'
-                : 'border-stone-200 bg-white text-[#131e19]'
-            }`}
-          >
-            {onlyAvailableActive ? 'Available Only' : 'All Plots'}
-          </button>
-
-          <form onSubmit={handleSearchSubmit} className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="Jump to plot # (1–176)"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className="w-full rounded-xl border border-stone-200 bg-white py-1.5 pr-3 pl-8 text-xs font-medium text-[#131e19] outline-none focus:border-[#145a3e]"
-            />
-          </form>
-
-          <button
-            type="button"
-            onClick={() => setMobileFiltersOpen((v) => !v)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-              mobileFiltersOpen || activeFilterCount > 0
-                ? 'border-[#131e19] bg-[#131e19] text-white'
-                : 'border-stone-200 bg-white text-[#131e19]'
-            }`}
-          >
-            {mobileFiltersOpen ? (
-              <X className="h-3.5 w-3.5" />
-            ) : (
-              <Filter className="h-3.5 w-3.5" />
-            )}
-            <span>Filters</span>
-            {activeFilterCount > 0 && (
-              <span className="rounded-full bg-[#145a3e] px-1.5 text-[10px] font-bold text-white tabular-nums">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Filter Ribbon (Always visible on md+, collapsible on mobile) */}
-        <section
-          className={`${
-            mobileFiltersOpen ? 'flex' : 'hidden'
-          } mb-3 flex-wrap items-center gap-2 rounded-2xl border border-stone-200/90 bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(20,33,28,0.04)] md:mb-4 md:flex`}
-        >
-          {/* Status filter pills */}
-          <div className="flex items-center gap-1">
-            {(['available', 'booked', 'sold'] as PlotStatus[]).map((st) => {
-              const active = activeStatuses.has(st);
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => toggleStatusFilter(st)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-                    active
-                      ? STATUS_META[st].activeClass
-                      : 'border-stone-200 bg-[#faf9f6] text-stone-500 hover:bg-stone-100'
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white/90' : STATUS_META[st].dotClass}`}
-                  />
-                  {STATUS_META[st].label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="hidden h-5 w-px bg-stone-200 lg:block" />
-
-          {/* Block filter */}
-          <select
-            aria-label="Filter by block"
-            value={selectedBlock}
-            onChange={(e) => setSelectedBlock(e.target.value as PlotBlock | 'ALL')}
-            className="rounded-lg border border-stone-200 bg-[#faf9f6] px-2.5 py-1 text-xs font-semibold text-[#131e19] outline-none hover:bg-stone-100 focus:border-[#145a3e]"
-          >
-            <option value="ALL">All blocks</option>
-            <option value="PREMIUM">Premium Plots</option>
-            <option value="A-BLOCK">A-Block</option>
-            <option value="B-BLOCK">B-Block</option>
-            <option value="C-BLOCK">C-Block</option>
-          </select>
-
-          {/* Facing filter */}
-          <select
-            aria-label="Filter by facing"
-            value={selectedFacing}
-            onChange={(e) => setSelectedFacing(e.target.value as PlotFacing | 'ALL')}
-            className="rounded-lg border border-stone-200 bg-[#faf9f6] px-2.5 py-1 text-xs font-semibold text-[#131e19] outline-none hover:bg-stone-100 focus:border-[#145a3e]"
-          >
-            <option value="ALL">All facings</option>
-            <option value="North">North facing</option>
-            <option value="South">South facing</option>
-            <option value="East">East facing</option>
-            <option value="West">West facing</option>
-          </select>
-
-          {/* Road & Corner toggles */}
-          <button
-            type="button"
-            onClick={() => setMainRoadOnly((v) => !v)}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-              mainRoadOnly
-                ? 'border-[#131e19] bg-[#131e19] text-white'
-                : 'border-stone-200 bg-[#faf9f6] text-stone-700 hover:bg-stone-100'
-            }`}
-          >
-            Main road
-          </button>
-          <button
-            type="button"
-            onClick={() => setCornerOnly((v) => !v)}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-              cornerOnly
-                ? 'border-[#131e19] bg-[#131e19] text-white'
-                : 'border-stone-200 bg-[#faf9f6] text-stone-700 hover:bg-stone-100'
-            }`}
-          >
-            Corner plots
-          </button>
-
-          {/* Budget Slider */}
-          <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-[#faf9f6] px-2.5 py-1 text-xs text-stone-700">
-            <span className="whitespace-nowrap font-medium tabular-nums">
-              Up to <strong className="text-[#145a3e]">{formatLakhs(budgetCap)}</strong>
-            </span>
-            <input
-              type="range"
-              min={1000000}
-              max={maxPlotPrice}
-              step={50000}
-              value={budgetCap}
-              onChange={(e) => setBudgetCap(Number(e.target.value))}
-              className="w-20 accent-[#145a3e] sm:w-28"
-            />
-          </label>
-
-          {/* Desktop Plot # search */}
-          <form onSubmit={handleSearchSubmit} className="relative ml-auto hidden items-center md:flex">
-            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-stone-400" />
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="Plot # (1–176)"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className="w-32 rounded-lg border border-stone-200 bg-[#faf9f6] py-1 pr-3 pl-8 text-xs font-medium text-[#131e19] outline-none focus:w-40 focus:border-[#145a3e] focus:bg-white"
-            />
-          </form>
-
-          {activeFilterCount > 0 && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="rounded-lg px-2.5 py-1 text-xs font-semibold text-stone-600 underline decoration-stone-300 underline-offset-2 hover:text-[#131e19]"
-            >
-              Reset
-            </button>
-          )}
         </section>
 
-        {/* Main 3D Layout + Sticky Detail Panel */}
-        <section className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_390px]">
-          {/* Mobile: single-line horizontally scrollable view strip ABOVE map */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:hidden">
-            <button
-              type="button"
-              onClick={() => {
-                const next = mapEngine === '3d' ? '2d' : '3d';
-                setMapEngine(next);
-                trackEvent(next === '3d' ? 'switch_3d_view' : 'switch_2d_view', {
-                  button_location: 'mobile_toolbar',
-                });
-              }}
-              className="shrink-0 rounded-xl border border-[#145a3e] bg-[#f0f6f3] px-3 py-1.5 text-xs font-bold text-[#145a3e]"
-            >
-              {mapEngine === '3d' ? '2D Plan' : '3D View'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMapEngine('3d');
-                triggerView('aerial');
-              }}
-              className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                mapEngine === '3d' && viewMode === 'aerial'
-                  ? 'border-[#131e19] bg-[#131e19] text-white'
-                  : 'border-stone-200 bg-white text-stone-700'
-              }`}
-            >
-              3D aerial
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerView('top')}
-              className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                viewMode === 'top'
-                  ? 'border-[#131e19] bg-[#131e19] text-white'
-                  : 'border-stone-200 bg-white text-stone-700'
-              }`}
-            >
-              Top view
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerView('entrance')}
-              className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                viewMode === 'entrance'
-                  ? 'border-[#131e19] bg-[#131e19] text-white'
-                  : 'border-stone-200 bg-white text-stone-700'
-              }`}
-            >
-              Entrance
-            </button>
-            <button
-              type="button"
-              onClick={() => setColorMode((m) => (m === 'status' ? 'block' : 'status'))}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
-            >
-              <Layers className="h-3.5 w-3.5 text-[#145a3e]" />
-              {colorMode === 'status' ? 'By Status' : 'By Block'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLightingMode((m) => (m === 'day' ? 'evening' : 'day'))}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                lightingMode === 'evening'
-                  ? 'border-indigo-950 bg-indigo-950 text-amber-200'
-                  : 'border-amber-200 bg-amber-50 text-amber-950'
-              }`}
-            >
-              {lightingMode === 'day' ? <Sun className="h-3.5 w-3.5" /> : <Sunset className="h-3.5 w-3.5" />}
-              {lightingMode === 'day' ? 'Day' : 'Evening'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAutoRotate((v) => !v)}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                autoRotate
-                  ? 'border-[#145a3e] bg-[#145a3e] text-white'
-                  : 'border-stone-200 bg-white text-stone-700'
-              }`}
-            >
-              <RotateCw className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} />
-              Spin
-            </button>
-            <button
-              type="button"
-              onClick={scrollToNearby}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
-            >
-              <MapPin className="h-3.5 w-3.5 text-[#145a3e]" />
-              Nearby
-            </button>
+        {/* Architectural Interactive 3D / 2D Showcase Stage */}
+        <main className="mx-auto max-w-[1440px] px-3 sm:px-8">
+          {/* SINGLE Compact Centered Glass Search & Filter Capsule */}
+          <div role="region" aria-label="Plot filters" className="mb-3 flex flex-col items-center gap-2 sm:mb-4 sm:gap-2.5">
+            <div className="flex w-full max-w-full flex-col gap-1.5 rounded-2xl bg-white/94 p-1.5 shadow-[0_14px_40px_-14px_rgba(17,19,21,0.28)] ring-1 ring-black/6 backdrop-blur-xl sm:w-fit sm:flex-row sm:items-center sm:gap-0 sm:rounded-full">
+              {/* Segmented Status Switch (equal 50/50 full-width tap targets on mobile) */}
+              <div className="grid grid-cols-2 gap-1 sm:flex sm:items-center sm:gap-0.5 sm:pr-1">
+                {(['available', 'sold'] as PlotStatus[]).map((st) => {
+                  const active = activeStatuses.has(st);
+                  const count = st === 'available' ? counts.available : counts.sold;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleStatusFilter(st)}
+                      className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold tabular-nums transition sm:min-h-0 sm:rounded-full ${
+                        active
+                          ? 'bg-[#111315] text-white shadow-sm'
+                          : 'text-neutral-600 hover:bg-neutral-100 hover:text-[#111315]'
+                      }`}
+                    >
+                      <span>{STATUS_META[st].label}</span>
+                      <span
+                        className={`text-[11px] font-medium ${
+                          active ? 'text-white/65' : 'text-neutral-400'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mx-1.5 hidden h-5 w-px bg-neutral-200 sm:block" aria-hidden="true" />
+
+              {/* Row 2 on mobile: Search + Filters side-by-side (16px input avoids iOS auto-zoom) */}
+              <div className="flex items-center gap-1.5 border-t border-neutral-100 pt-1.5 sm:border-t-0 sm:pt-0">
+                <form onSubmit={handleSearchSubmit} className="relative flex flex-1 items-center sm:w-40 sm:flex-none">
+                  <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-neutral-400" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Plot # (1–176)"
+                    aria-label="Search plot number"
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    className="min-h-[40px] w-full rounded-xl bg-neutral-50 py-2 pr-3 pl-8 text-[16px] font-medium text-[#111315] outline-none placeholder:text-neutral-400 focus:bg-neutral-100/80 sm:min-h-0 sm:rounded-full sm:bg-transparent sm:text-xs sm:focus:bg-neutral-100/70"
+                  />
+                </form>
+
+                <div className="mx-1.5 hidden h-5 w-px bg-neutral-200 sm:block" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen((v) => !v)}
+                  className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition sm:min-h-0 sm:rounded-full sm:px-3.5 ${
+                    filtersOpen || extraFilterCount > 0
+                      ? 'bg-[#4c779e] text-white shadow-sm'
+                      : 'bg-neutral-100 text-[#111315] hover:bg-neutral-200 sm:bg-transparent sm:hover:bg-neutral-100'
+                  }`}
+                >
+                  {filtersOpen ? <X className="h-3.5 w-3.5" /> : <Filter className="h-3.5 w-3.5" />}
+                  <span>Filters</span>
+                  {extraFilterCount > 0 && (
+                    <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-bold tabular-nums">
+                      {extraFilterCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Expandable Centered Glass Filter Sheet */}
+            {filtersOpen && (
+              <div className="flex w-full max-w-3xl flex-wrap items-center justify-center gap-2 rounded-2xl bg-white/95 px-4 py-3 shadow-[0_14px_40px_-14px_rgba(17,19,21,0.22)] ring-1 ring-black/6 backdrop-blur-xl">
+                <select
+                  aria-label="Filter by block"
+                  value={selectedBlock}
+                  onChange={(e) => {
+                    const val = e.target.value as PlotBlock | 'ALL';
+                    setSelectedBlock(val);
+                    trackEvent('apply_plot_filter', {
+                      filter_type: 'block',
+                      filter_value: val,
+                      button_location: 'unified_filter_bar',
+                    });
+                  }}
+                  className="rounded-full border border-neutral-200 bg-[#fafafa] px-3 py-1.5 text-xs font-medium text-[#111315] outline-none focus:border-[#111315]"
+                >
+                  <option value="ALL">All blocks</option>
+                  <option value="PREMIUM">Premium Plots</option>
+                  <option value="A-BLOCK">A-Block</option>
+                  <option value="B-BLOCK">B-Block</option>
+                  <option value="C-BLOCK">C-Block</option>
+                </select>
+
+                <select
+                  aria-label="Filter by facing"
+                  value={selectedFacing}
+                  onChange={(e) => {
+                    const val = e.target.value as PlotFacing | 'ALL';
+                    setSelectedFacing(val);
+                    trackEvent('apply_plot_filter', {
+                      filter_type: 'facing',
+                      filter_value: val,
+                      button_location: 'unified_filter_bar',
+                    });
+                  }}
+                  className="rounded-full border border-neutral-200 bg-[#fafafa] px-3 py-1.5 text-xs font-medium text-[#111315] outline-none focus:border-[#111315]"
+                >
+                  <option value="ALL">All facings</option>
+                  <option value="North">North facing</option>
+                  <option value="South">South facing</option>
+                  <option value="East">East facing</option>
+                  <option value="West">West facing</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setMainRoadOnly((v) => !v)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                    mainRoadOnly
+                      ? 'border-[#111315] bg-[#111315] text-white'
+                      : 'border-neutral-200 bg-[#fafafa] text-neutral-700 hover:bg-neutral-100'
+                  }`}
+                >
+                  Main road
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCornerOnly((v) => !v)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                    cornerOnly
+                      ? 'border-[#111315] bg-[#111315] text-white'
+                      : 'border-neutral-200 bg-[#fafafa] text-neutral-700 hover:bg-neutral-100'
+                  }`}
+                >
+                  Corner plots
+                </button>
+
+                <label className="flex items-center gap-2 rounded-full border border-neutral-200 bg-[#fafafa] px-3 py-1.5 text-xs text-neutral-700">
+                  <span className="whitespace-nowrap tabular-nums">
+                    Up to <strong className="text-[#111315]">{formatLakhs(budgetCap)}</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min={1000000}
+                    max={maxPlotPrice}
+                    step={50000}
+                    value={budgetCap}
+                    onChange={(e) => setBudgetCap(Number(e.target.value))}
+                    className="w-24 accent-[#111315]"
+                  />
+                </label>
+
+                <span className="ml-auto text-[11px] font-medium tabular-nums text-neutral-500">
+                  {matchedIds.size} plots shown
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* 2D / 3D Canvas Wrapper */}
-          <div id="map-viewport" className="scroll-mt-20 flex flex-col gap-2">
-            <div className="relative h-[62vh] min-h-[420px] rounded-2xl ring-1 ring-stone-900/8 shadow-[0_8px_30px_-8px_rgba(20,33,28,0.12)] sm:h-[65vh] lg:h-[calc(100vh-188px)] lg:min-h-[540px]">
-              {mapEngine === '2d' ? (
-                <LayoutMap2D
-                  plots={enrichedPlots}
-                  matchedIds={matchedIds}
-                  selectedPlotId={selectedPlotId}
-                  colorMode={colorMode}
-                  onSelectPlot={handleSelectPlot}
-                />
-              ) : (
-                <Suspense
-                  fallback={
-                    <LayoutMap2D
-                      plots={enrichedPlots}
-                      matchedIds={matchedIds}
-                      selectedPlotId={selectedPlotId}
-                      colorMode={colorMode}
-                      onSelectPlot={handleSelectPlot}
-                    />
-                  }
-                >
-                  <LayoutScene3D
-                    key="scene-v8"
+          {/* Interactive 3D / 2D Layout + Side Plot Inspector */}
+          <section
+            id="map-viewport"
+            className="scroll-mt-20 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_380px]"
+          >
+            {/* Mobile single-line scrollable camera strip with comfortable tap targets */}
+            <div className="no-scrollbar -mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-0.5 sm:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = mapEngine === '3d' ? '2d' : '3d';
+                  setMapEngine(next);
+                  trackEvent(next === '3d' ? 'switch_3d_view' : 'switch_2d_view', {
+                    button_location: 'mobile_toolbar',
+                  });
+                }}
+                className="min-h-[38px] shrink-0 rounded-full bg-[#111315] px-4 py-1.5 text-xs font-semibold text-white active:scale-95"
+              >
+                {mapEngine === '3d' ? '2D Plan' : '3D View'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMapEngine('3d');
+                  triggerView('aerial');
+                }}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${
+                  mapEngine === '3d' && viewMode === 'aerial'
+                    ? 'border-[#111315] bg-[#111315] text-white'
+                    : 'border-neutral-200 bg-white text-neutral-700'
+                }`}
+              >
+                Aerial
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMapEngine('3d');
+                  triggerView('top');
+                }}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${
+                  mapEngine === '3d' && viewMode === 'top'
+                    ? 'border-[#111315] bg-[#111315] text-white'
+                    : 'border-neutral-200 bg-white text-neutral-700'
+                }`}
+              >
+                Top
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMapEngine('3d');
+                  triggerView('entrance');
+                }}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${
+                  mapEngine === '3d' && viewMode === 'entrance'
+                    ? 'border-[#111315] bg-[#111315] text-white'
+                    : 'border-neutral-200 bg-white text-neutral-700'
+                }`}
+              >
+                Entrance
+              </button>
+              <button
+                type="button"
+                onClick={() => setColorMode((m) => (m === 'status' ? 'block' : 'status'))}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                {colorMode === 'status' ? 'Status' : 'Blocks'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLightingMode((m) => (m === 'day' ? 'evening' : 'day'))}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium ${
+                  lightingMode === 'evening'
+                    ? 'border-[#111315] bg-[#111315] text-amber-200'
+                    : 'border-neutral-200 bg-white text-neutral-700'
+                }`}
+              >
+                {lightingMode === 'day' ? (
+                  <Sun className="h-3.5 w-3.5" />
+                ) : (
+                  <Sunset className="h-3.5 w-3.5" />
+                )}
+                {lightingMode === 'day' ? 'Day' : 'Evening'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAutoRotate((v) => !v)}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium ${
+                  autoRotate
+                    ? 'border-[#4c779e] bg-[#4c779e] text-white'
+                    : 'border-neutral-200 bg-white text-neutral-700'
+                }`}
+              >
+                <RotateCw className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} />
+                Spin
+              </button>
+            </div>
+
+            {/* 2D / 3D Canvas Stage (Existing 3D model untouched!) */}
+            <div className="flex flex-col gap-2">
+              <div className="relative h-[56vh] min-h-[360px] overflow-hidden rounded-[22px] bg-[#dfe9f2] shadow-[0_24px_60px_-24px_rgba(17,19,21,0.28)] ring-1 ring-black/6 sm:h-[64vh] sm:rounded-[24px] lg:h-[600px] xl:h-[640px]">
+                {mapEngine === '2d' ? (
+                  <LayoutMap2D
                     plots={enrichedPlots}
                     matchedIds={matchedIds}
                     selectedPlotId={selectedPlotId}
-                    onSelectPlot={handleSelectPlot}
-                    viewMode={viewMode}
-                    viewTrigger={viewTrigger}
-                    lightingMode={lightingMode}
                     colorMode={colorMode}
-                    autoRotate={autoRotate}
-                    onAutoRotateCancel={() => setAutoRotate(false)}
-                    graphicsMode={graphicsMode}
-                    showDreamHome={showDreamHome}
-                    onYawChange={setCompassYaw}
+                    onSelectPlot={handleSelectPlot}
                   />
-                </Suspense>
-              )}
-
-              {/* Desktop Floating Camera & Lighting Pill Toolbar (top-left) */}
-              <div className="pointer-events-auto absolute top-3 left-3 z-10 hidden max-w-[calc(100%-96px)] flex-wrap items-center gap-1 rounded-2xl border border-stone-200/70 bg-white/90 p-1.5 shadow-[0_4px_20px_-4px_rgba(20,33,28,0.14)] backdrop-blur-md sm:flex">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMapEngine('2d');
-                    trackEvent('switch_2d_view', { button_location: 'desktop_toolbar' });
-                  }}
-                  className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    mapEngine === '2d'
-                      ? 'bg-[#145a3e] text-white shadow-sm'
-                      : 'text-stone-700 hover:bg-stone-100'
-                  }`}
-                >
-                  2D plan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMapEngine('3d');
-                    triggerView('aerial');
-                    trackEvent('switch_3d_view', { button_location: 'desktop_toolbar' });
-                  }}
-                  className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    mapEngine === '3d' && viewMode === 'aerial'
-                      ? 'bg-[#131e19] text-white shadow-sm'
-                      : 'text-stone-700 hover:bg-stone-100'
-                  }`}
-                >
-                  3D aerial
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMapEngine('3d');
-                    triggerView('top');
-                  }}
-                  className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    mapEngine === '3d' && viewMode === 'top'
-                      ? 'bg-[#131e19] text-white shadow-sm'
-                      : 'text-stone-700 hover:bg-stone-100'
-                  }`}
-                >
-                  Top view
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMapEngine('3d');
-                    triggerView('entrance');
-                  }}
-                  className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    mapEngine === '3d' && viewMode === 'entrance'
-                      ? 'bg-[#131e19] text-white shadow-sm'
-                      : 'text-stone-700 hover:bg-stone-100'
-                  }`}
-                >
-                  Entrance view
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAutoRotate((v) => !v)}
-                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    autoRotate
-                      ? 'bg-[#145a3e] text-white shadow-sm'
-                      : 'text-stone-700 hover:bg-stone-100'
-                  }`}
-                >
-                  <RotateCw className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} />
-                  Auto rotate
-                </button>
-                <button
-                  type="button"
-                  onClick={scrollToNearby}
-                  className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-100"
-                >
-                  <MapPin className="h-3.5 w-3.5 text-[#145a3e]" />
-                  Nearby
-                </button>
-
-                <div className="mx-0.5 h-5 w-px bg-stone-200" />
-
-                <button
-                  type="button"
-                  onClick={() => setLightingMode('day')}
-                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    lightingMode === 'day'
-                      ? 'bg-amber-100/90 text-amber-950'
-                      : 'text-stone-600 hover:bg-stone-100'
-                  }`}
-                >
-                  <Sun className="h-3.5 w-3.5" />
-                  Day
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLightingMode('evening')}
-                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                    lightingMode === 'evening'
-                      ? 'bg-indigo-950 text-amber-200'
-                      : 'text-stone-600 hover:bg-stone-100'
-                  }`}
-                >
-                  <Sunset className="h-3.5 w-3.5" />
-                  Evening
-                </button>
-              </div>
-
-              {/* Top-Right Compass Rose (compact on mobile) + Desktop Color Mode Toggle */}
-              <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => triggerView('top')}
-                  title="North up (Top view)"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-200/70 bg-white/92 shadow-md backdrop-blur-md transition hover:scale-105 sm:h-11 sm:w-11"
-                >
-                  <div
-                    className="relative flex h-7 w-7 items-center justify-center transition-transform duration-150 sm:h-8 sm:w-8"
-                    style={{ transform: `rotate(${-compassYaw}deg)` }}
-                  >
-                    <Compass className="h-6 w-6 text-stone-400 sm:h-7 sm:w-7" strokeWidth={1.5} />
-                    <span className="absolute -top-0.5 text-[8px] font-black text-rose-600 sm:text-[9px]">
-                      N
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setColorMode((m) => (m === 'status' ? 'block' : 'status'))
-                  }
-                  className="hidden items-center gap-1.5 rounded-xl border border-stone-200/70 bg-white/92 px-2.5 py-1.5 text-[11px] font-semibold text-[#131e19] shadow-md backdrop-blur-md transition hover:bg-white sm:inline-flex"
-                  title="Switch between availability view and full block colors"
-                >
-                  <Layers className="h-3.5 w-3.5 text-[#145a3e]" />
-                  {colorMode === 'status' ? 'By Status' : 'By Block'}
-                </button>
-              </div>
-
-              {/* Desktop Bottom-Left Controls Hint & Graphics Quality */}
-              <div className="pointer-events-auto absolute bottom-3 left-3 z-10 hidden flex-wrap items-center gap-2 sm:flex">
-                <div className="rounded-xl border border-white/25 bg-[#131e19]/80 px-3 py-1.5 text-[11px] font-medium text-white/90 backdrop-blur-md">
-                  Drag: rotate · Right-drag / WASD / Arrows: move · Scroll / pinch: zoom
-                </div>
-                <div className="inline-flex items-center gap-1 rounded-xl border border-stone-200/70 bg-white/90 px-2 py-1 text-[11px] font-semibold text-stone-700 shadow-sm backdrop-blur-md">
-                  <span className="text-stone-400">Graphics:</span>
-                  {(['auto', 'low', 'high'] as GraphicsMode[]).map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setGraphicsMode(g)}
-                      className={`rounded-md px-1.5 py-0.5 capitalize transition ${
-                        graphicsMode === g
-                          ? 'bg-[#131e19] text-white'
-                          : 'text-stone-600 hover:bg-stone-100'
-                      }`}
-                    >
-                      {g}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Desktop Bottom-Right Live Legend */}
-              <div className="absolute right-3 bottom-3 z-10 hidden items-center gap-3 rounded-xl border border-stone-200/70 bg-white/92 px-3 py-1.5 text-[11px] font-semibold text-stone-700 shadow-sm backdrop-blur-md sm:flex">
-                {colorMode === 'status' ? (
-                  <>
-                    {(['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map(
-                      (b) => (
-                        <span key={b} className="inline-flex items-center gap-1.5">
-                          <span
-                            className="h-2.5 w-2.5 rounded-sm border border-black/20"
-                            style={{ backgroundColor: BLOCK_META[b].swatch }}
-                          />
-                          {BLOCK_META[b].shortLabel}
-                        </span>
-                      )
-                    )}
-                    {counts.booked > 0 && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                        Booked
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1.5 border-l border-stone-200 pl-2">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
-                      Sold
-                    </span>
-                  </>
                 ) : (
-                  (['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map(
-                    (b) => (
-                      <span key={b} className="inline-flex items-center gap-1.5">
-                        <span
-                          className="h-2.5 w-2.5 rounded-sm border border-black/20"
-                          style={{ backgroundColor: BLOCK_META[b].swatch }}
-                        />
-                        {BLOCK_META[b].shortLabel}
-                      </span>
-                    )
-                  )
+                  <Suspense
+                    fallback={
+                      <LayoutMap2D
+                        plots={enrichedPlots}
+                        matchedIds={matchedIds}
+                        selectedPlotId={selectedPlotId}
+                        colorMode={colorMode}
+                        onSelectPlot={handleSelectPlot}
+                      />
+                    }
+                  >
+                    <LayoutScene3D
+                      key="scene-v8"
+                      plots={enrichedPlots}
+                      matchedIds={matchedIds}
+                      selectedPlotId={selectedPlotId}
+                      onSelectPlot={handleSelectPlot}
+                      viewMode={viewMode}
+                      viewTrigger={viewTrigger}
+                      lightingMode={lightingMode}
+                      colorMode={colorMode}
+                      autoRotate={autoRotate}
+                      onAutoRotateCancel={() => setAutoRotate(false)}
+                      graphicsMode={graphicsMode}
+                      showDreamHome={showDreamHome}
+                      onYawChange={setCompassYaw}
+                    />
+                  </Suspense>
                 )}
-                <span className="border-l border-stone-200 pl-2 tabular-nums text-stone-500">
-                  {matchedIds.size} shown
-                </span>
-              </div>
-            </div>
 
-            {/* Mobile: clean Legend + Graphics Cycler + Gesture Tip BELOW the map */}
-            <div className="flex flex-col gap-1 rounded-xl border border-stone-200/80 bg-white px-3 py-2 shadow-[0_1px_2px_rgba(20,33,28,0.04)] sm:hidden">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-semibold text-stone-700">
-                  {(['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map(
-                    (b) => (
-                      <span key={b} className="inline-flex items-center gap-1">
-                        <span
-                          className="h-2.5 w-2.5 rounded-sm border border-black/20"
-                          style={{ backgroundColor: BLOCK_META[b].swatch }}
-                        />
-                        {b === 'PREMIUM' ? 'Prem' : b.charAt(0)}
+                {/* Desktop Floating Camera & Lighting Pill Toolbar */}
+                <div className="pointer-events-auto absolute top-3.5 left-3.5 z-10 hidden max-w-[calc(100%-96px)] flex-wrap items-center gap-1 rounded-full border border-white/60 bg-white/90 p-1 shadow-[0_8px_24px_-8px_rgba(17,19,21,0.2)] backdrop-blur-md sm:flex">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMapEngine('2d');
+                      trackEvent('switch_2d_view', { button_location: 'desktop_toolbar' });
+                    }}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      mapEngine === '2d'
+                        ? 'bg-[#111315] text-white'
+                        : 'text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                  >
+                    2D Plan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMapEngine('3d');
+                      triggerView('aerial');
+                      trackEvent('switch_3d_view', { button_location: 'desktop_toolbar' });
+                    }}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      mapEngine === '3d' && viewMode === 'aerial'
+                        ? 'bg-[#111315] text-white'
+                        : 'text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                  >
+                    3D Aerial
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMapEngine('3d');
+                      triggerView('top');
+                    }}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      mapEngine === '3d' && viewMode === 'top'
+                        ? 'bg-[#111315] text-white'
+                        : 'text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                  >
+                    Top
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMapEngine('3d');
+                      triggerView('entrance');
+                    }}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      mapEngine === '3d' && viewMode === 'entrance'
+                        ? 'bg-[#111315] text-white'
+                        : 'text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                  >
+                    Entrance
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAutoRotate((v) => !v)}
+                    aria-label="Toggle auto rotate"
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      autoRotate
+                        ? 'bg-[#4c779e] text-white'
+                        : 'text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                  >
+                    <RotateCw className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} />
+                    Spin
+                  </button>
+
+                  <div className="mx-0.5 h-4 w-px bg-neutral-200" />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightingMode((m) => (m === 'day' ? 'evening' : 'day'))
+                    }
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      lightingMode === 'evening'
+                        ? 'bg-[#111315] text-amber-200'
+                        : 'text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                  >
+                    {lightingMode === 'day' ? (
+                      <Sun className="h-3.5 w-3.5" />
+                    ) : (
+                      <Sunset className="h-3.5 w-3.5" />
+                    )}
+                    {lightingMode === 'day' ? 'Day' : 'Evening'}
+                  </button>
+                </div>
+
+                {/* Top-Right Compass Rose + Color Mode Toggle */}
+                <div className="absolute top-3.5 right-3.5 z-10 flex flex-col items-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => triggerView('top')}
+                    title="North up (Top view)"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/60 bg-white/92 shadow-md backdrop-blur-md transition hover:scale-105"
+                  >
+                    <div
+                      className="relative flex h-7 w-7 items-center justify-center transition-transform duration-150"
+                      style={{ transform: `rotate(${-compassYaw}deg)` }}
+                    >
+                      <Compass className="h-6 w-6 text-neutral-400" strokeWidth={1.5} />
+                      <span className="absolute -top-0.5 text-[8px] font-black text-rose-600">
+                        N
                       </span>
-                    )
-                  )}
-                  {colorMode === 'status' && counts.booked > 0 && (
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                      Booked
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setColorMode((m) => (m === 'status' ? 'block' : 'status'))
+                    }
+                    className="hidden items-center gap-1.5 rounded-full border border-white/60 bg-white/92 px-3 py-1.5 text-[11px] font-semibold text-[#111315] shadow-md backdrop-blur-md transition hover:bg-white sm:inline-flex"
+                  >
+                    <Layers className="h-3 w-3 text-[#4c779e]" />
+                    {colorMode === 'status' ? 'Status' : 'Blocks'}
+                  </button>
+                </div>
+
+                {/* Desktop Bottom-Left Minimal Controls Hint + Graphics */}
+                <div className="pointer-events-auto absolute bottom-3.5 left-3.5 z-10 hidden items-center gap-2 sm:flex">
+                  <div className="rounded-full bg-[#111315]/75 px-3 py-1.5 text-[11px] font-medium text-white/90 backdrop-blur-md">
+                    Drag: orbit · Right-drag / WASD: move · Scroll: zoom
+                  </div>
+                  <div className="inline-flex items-center gap-0.5 rounded-full bg-white/90 p-0.5 text-[10px] font-semibold text-neutral-600 shadow-sm backdrop-blur-md">
+                    {(['auto', 'low', 'high'] as GraphicsMode[]).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setGraphicsMode(g)}
+                        className={`rounded-full px-2 py-1 capitalize transition ${
+                          graphicsMode === g
+                            ? 'bg-[#111315] text-white'
+                            : 'hover:bg-neutral-100'
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Desktop Bottom-Right Minimal Color Legend */}
+                <div className="absolute right-3.5 bottom-3.5 z-10 hidden items-center gap-3 rounded-full bg-white/92 px-3.5 py-1.5 text-[11px] font-medium text-neutral-700 shadow-sm backdrop-blur-md sm:flex">
+                  {(['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map((b) => (
+                    <span key={b} className="inline-flex items-center gap-1.5">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full border border-black/15"
+                        style={{ backgroundColor: BLOCK_META[b].swatch }}
+                      />
+                      {BLOCK_META[b].shortLabel}
                     </span>
-                  )}
+                  ))}
                   {colorMode === 'status' && (
-                    <span className="inline-flex items-center gap-1 border-l border-stone-200 pl-2">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
+                    <span className="inline-flex items-center gap-1.5 border-l border-neutral-200 pl-2.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
                       Sold
                     </span>
                   )}
                 </div>
+              </div>
 
+              {/* Mobile: compact Legend + GPU cycler below map */}
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-neutral-200/80 bg-white px-3 py-2 sm:hidden">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium text-neutral-700">
+                  {(['PREMIUM', 'A-BLOCK', 'B-BLOCK', 'C-BLOCK'] as PlotBlock[]).map((b) => (
+                    <span key={b} className="inline-flex items-center gap-1">
+                      <span
+                        className="h-2 w-2 rounded-full border border-black/15"
+                        style={{ backgroundColor: BLOCK_META[b].swatch }}
+                      />
+                      {b === 'PREMIUM' ? 'Prem' : b.charAt(0)}
+                    </span>
+                  ))}
+                  {colorMode === 'status' && (
+                    <span className="inline-flex items-center gap-1 border-l border-neutral-200 pl-2">
+                      <span className="h-2 w-2 rounded-full bg-slate-400" />
+                      Sold
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() =>
@@ -1070,111 +903,220 @@ export function App() {
                       g === 'auto' ? 'low' : g === 'low' ? 'high' : 'auto'
                     )
                   }
-                  className="shrink-0 rounded-lg border border-stone-200 bg-[#faf9f6] px-2 py-0.5 text-[10px] font-semibold text-stone-600 capitalize"
-                  title="Tap to cycle graphics quality"
+                  className="shrink-0 rounded-full bg-[#f3f4f6] px-2.5 py-0.5 text-[10px] font-semibold text-neutral-600 capitalize"
                 >
                   {graphicsMode} GPU
                 </button>
               </div>
-              <div className="text-[10px] text-stone-400">
-                1 finger: rotate or move · 2 fingers: pan & pinch zoom · Tap plot for details
-              </div>
+            </div>
+
+            {/* Right Plot Inspector Panel */}
+            <div id="plot-inspector" className="scroll-mt-4 max-h-[440px] lg:h-[600px] lg:max-h-none xl:h-[640px]">
+              <PlotDetailPanel
+                selectedPlot={selectedPlot}
+                availablePlots={availableMatchingPlots}
+                onSelectPlot={handleSelectPlot}
+                showDreamHome={showDreamHome}
+                onToggleDreamHome={() => setShowDreamHome((v) => !v)}
+                onChangeStatus={handleUpdateStatus}
+                onAddLead={handleAddLead}
+                onSharePlot={(id) => handleShare(id)}
+              />
+            </div>
+          </section>
+        </main>
+      </div>
+
+      {/* ====================================================================
+          PURE WHITE ARCHITECTURAL CONTENT FLOW
+          (Perumnas-style split overview + 3 editorial stat counters)
+         ==================================================================== */}
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
+        <section
+          id="overview"
+          className="scroll-mt-24 grid gap-10 py-16 sm:py-24 lg:grid-cols-[0.95fr_1.05fr] lg:items-start"
+        >
+          <div>
+            <h2 className="font-display text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[#111315] sm:text-4xl lg:text-[42px]">
+              Enjoy Quality Living at Growth Town Phase 2
+            </h2>
+            <div className="mt-7 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setBrochureOpen(true)}
+                className="inline-flex items-center gap-2 rounded-full bg-[#111315] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-neutral-800"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Download Brochure
+              </button>
             </div>
           </div>
 
-          {/* Sticky Right Plot Detail Panel */}
-          <div className="lg:h-[calc(100vh-188px)] lg:min-h-[540px]">
-            <PlotDetailPanel
-              selectedPlot={selectedPlot}
-              availablePlots={availableMatchingPlots}
-              onSelectPlot={handleSelectPlot}
-              showDreamHome={showDreamHome}
-              onToggleDreamHome={() => setShowDreamHome((v) => !v)}
-              onChangeStatus={handleUpdateStatus}
-              onAddLead={handleAddLead}
-              onSharePlot={(id) => handleShare(id)}
-              onOpenBrochure={() => setBrochureOpen(true)}
-            />
+          <div>
+            <p className="max-w-xl text-sm leading-relaxed text-neutral-500 sm:text-[15px]">
+              Thoughtfully laid out beside Padalam Junction and the NH-32 (GST Road) corridor, Growth Town – Phase 2 brings together wide black-top avenues, solar street lighting, landscaped parks, and full-perimeter security across a DTCP-approved (248/206) gated community ready for your custom villa.
+            </p>
+
+            {/* 3 Minimalist Editorial KPI Counters (single source of truth!) */}
+            <div className="mt-10 grid grid-cols-3 gap-6 border-t border-neutral-200/80 pt-7">
+              <div>
+                <div className="font-display text-2xl font-bold tracking-tight tabular-nums text-[#111315] sm:text-4xl">
+                  {counts.total}
+                </div>
+                <div className="mt-1 text-xs text-neutral-500">Total Plots</div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-bold tracking-tight tabular-nums text-[#111315] sm:text-4xl">
+                  {counts.available}
+                </div>
+                <div className="mt-1 text-xs text-neutral-500">Available Now</div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-bold tracking-tight tabular-nums text-[#111315] sm:text-4xl">
+                  6.32<span className="text-base font-semibold text-neutral-400 sm:text-xl"> Ac</span>
+                </div>
+                <div className="mt-1 text-xs text-neutral-500">Total Extent</div>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Amenities & Brochure Seals */}
-        <div className="mt-10">
-          <AmenitiesSection />
-        </div>
-
-        {/* Full Crawlable HTML Plot Inventory & Comparison Tool */}
-        <PlotInventoryTable
-          plots={enrichedPlots}
-          matchedIds={matchedIds}
-          selectedPlotId={selectedPlotId}
-          onLocatePlot={handleSelectPlot}
-        />
+        {/* Amenities & Verification Seals */}
+        <AmenitiesSection />
 
         {/* Padalam, Madurantakam, Chengalpattu & GST Road Corridor Guide */}
-        <CorridorGuideSection onOpenBrochure={() => setBrochureOpen(true)} />
+        <CorridorGuideSection />
 
         {/* Location Advantages (Padalam Junction) */}
         <LocationSection />
 
         {/* Frequently Asked Questions & Developer/Platform Disclosure */}
         <FaqAndDisclosure />
-      </main>
+      </div>
 
-      {/* Editorial Footer */}
-      <footer className="border-t border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-[1600px] flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-stone-600 sm:flex-row sm:items-center sm:px-6">
-          <div>
-            <div className="font-display text-sm font-extrabold text-[#131e19]">
-              {PROJECT_INFO.brandName} · {PROJECT_INFO.phase}
+      {/* Architectural Dark Obsidian Footer */}
+      <footer className="bg-[#0d1014] text-white">
+        <div className="mx-auto max-w-[1440px] px-4 pt-14 pb-10 sm:px-8 sm:pt-18 sm:pb-12">
+          {/* Top Row: Brand Identity + Direct Phone CTA */}
+          <div className="flex flex-col items-start justify-between gap-8 pb-12 sm:flex-row sm:items-end">
+            <div className="max-w-sm">
+              <div className="inline-flex items-center gap-3">
+                <span className="flex h-10 items-center overflow-hidden rounded-lg bg-white px-2">
+                  <img
+                    src="/growth-town-logo.png"
+                    alt="Growth Town – Phase 2"
+                    width={58}
+                    height={38}
+                    className="h-7 w-auto object-contain"
+                  />
+                </span>
+                <div>
+                  <div className="font-display text-base font-bold tracking-tight text-white">
+                    {PROJECT_INFO.brandName}{' '}
+                    <span className="font-normal text-white/55">{PROJECT_INFO.phase}</span>
+                  </div>
+                  <div className="text-[11px] text-white/45">
+                    Near Padalam Junction · NH-32
+                  </div>
+                </div>
+              </div>
+              <p className="mt-4 text-xs leading-relaxed text-white/55">
+                {PROJECT_INFO.tagline}. A DTCP-approved gated villa plot community along the GST Road corridor.
+              </p>
             </div>
-            <div className="mt-0.5">{PROJECT_INFO.locationFull}</div>
-            <div className="mt-0.5 text-stone-400">
-              {PROJECT_INFO.dtcpNumber} · {PROJECT_INFO.reraStatus} · {PROJECT_INFO.tagline}
+
+            <div className="sm:text-right">
+              <div className="text-[10px] font-medium tracking-[0.16em] text-white/40 uppercase">
+                Enquiries &amp; Site Visits
+              </div>
+              <a
+                href={`tel:${PROJECT_INFO.phoneDisplay.replace(/\s+/g, '')}`}
+                onClick={() => trackEvent('click_call', { button_location: 'footer' })}
+                className="mt-1.5 inline-flex items-center gap-2.5 font-display text-2xl font-semibold tracking-tight tabular-nums text-white transition hover:text-[#9cb9d2] sm:text-3xl"
+              >
+                <Phone className="h-5 w-5 text-white/45" />
+                {PROJECT_INFO.phoneDisplay}
+              </a>
             </div>
-            <nav aria-label="Footer navigation" className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-[#145a3e]">
-              <a href="#map-viewport" className="hover:underline">Interactive Map</a>
-              <a href="#inventory" className="hover:underline">Available Plots</a>
-              <a href="#amenities" className="hover:underline">Amenities</a>
-              <a href="#corridor-guide" className="hover:underline">Corridor Guide</a>
-              <a href="#nearby" className="hover:underline">Nearby Places</a>
-              <a href="#faq" className="hover:underline">FAQ</a>
-            </nav>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setBrochureOpen(true)}
-              className="rounded-xl border border-stone-200 bg-[#faf9f6] px-3.5 py-2 font-semibold text-[#131e19] hover:bg-stone-100"
-            >
-              Download Brochure
-            </button>
-            <a
-              href={`tel:${PROJECT_INFO.phoneDisplay.replace(/\s+/g, '')}`}
-              onClick={() => trackEvent('click_call', { placement: 'footer' })}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 font-semibold text-[#131e19] hover:bg-stone-50"
-            >
-              <Phone className="h-4 w-4 text-[#145a3e]" />
-              Call
-            </a>
-            <a
-              href={buildWhatsAppUrl(
-                PROJECT_INFO.whatsappNumber,
-                'Hi! I would like to book a site visit for Growth Town Phase 2 near Padalam Junction.'
-              )}
-              onClick={() => trackEvent('click_whatsapp', { placement: 'footer' })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#145a3e] px-4 py-2 font-bold text-white shadow-sm hover:bg-[#0f4831]"
-            >
-              <WhatsAppIcon className="h-4 w-4 shrink-0" />
-              WhatsApp {PROJECT_INFO.phoneDisplay}
-            </a>
+
+          {/* Middle 3-Column Hairline Directory */}
+          <div className="grid grid-cols-1 gap-8 border-t border-white/10 py-10 text-xs sm:grid-cols-3">
+            <div>
+              <div className="text-[10px] font-medium tracking-[0.16em] text-white/40 uppercase">
+                Site Address
+              </div>
+              <address className="mt-3 space-y-1 not-italic leading-relaxed text-white/75">
+                <div>Padalam Junction, GST Road (NH-32)</div>
+                <div>Madurantakam Taluk, Chengalpattu</div>
+                <div>Tamil Nadu 603308</div>
+              </address>
+            </div>
+
+            <div>
+              <div className="text-[10px] font-medium tracking-[0.16em] text-white/40 uppercase">
+                Explore
+              </div>
+              <nav aria-label="Footer navigation" className="mt-3 grid grid-cols-2 gap-y-2 text-white/75">
+                <a href="#map-viewport" className="transition hover:text-white">Interactive Layout</a>
+                <a href="#overview" className="transition hover:text-white">Overview</a>
+                <a href="#amenities" className="transition hover:text-white">Amenities</a>
+                <a href="#nearby" className="transition hover:text-white">Location</a>
+                <a href="#corridor-guide" className="transition hover:text-white">Corridor Guide</a>
+                <a href="#faq" className="transition hover:text-white">FAQ</a>
+              </nav>
+            </div>
+
+            <div>
+              <div className="text-[10px] font-medium tracking-[0.16em] text-white/40 uppercase">
+                Project Summary
+              </div>
+              <ul className="mt-3 space-y-1.5 tabular-nums text-white/75">
+                <li>{PROJECT_INFO.dtcpNumber}</li>
+                <li>{PROJECT_INFO.reraStatus}</li>
+                <li>6.32 Acres · 176 Plots · 157,519 sq.ft</li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Bottom Legal Hairline */}
+          <div className="flex flex-col items-start justify-between gap-2 border-t border-white/10 pt-6 pb-16 text-[11px] text-white/40 sm:flex-row sm:items-center sm:pb-0">
+            <div>© 2026 Growth Town – Phase 2. All rights reserved.</div>
+            <div>Indicative layout · verify original documents prior to registration.</div>
           </div>
         </div>
       </footer>
 
-      {/* Floating WhatsApp Button (compact on mobile so it stays unobtrusive) */}
+      {/* Mobile Peek Bar when a plot is selected (tapping jumps straight to details) */}
+      {selectedPlot && (
+        <button
+          type="button"
+          onClick={() =>
+            document
+              .getElementById('plot-inspector')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+          className="fixed bottom-4 left-3 right-[76px] z-40 flex min-h-[50px] items-center justify-between gap-3 rounded-full bg-[#111315]/95 px-4 py-2 text-left text-white shadow-[0_14px_34px_-10px_rgba(17,19,21,0.45)] backdrop-blur-md active:scale-[0.99] lg:hidden"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: BLOCK_META[selectedPlot.block].swatch }}
+            />
+            <span className="truncate font-display text-sm font-bold tabular-nums">
+              Plot #{selectedPlot.id}
+            </span>
+            <span className="text-xs font-medium tabular-nums text-white/65">
+              {formatLakhs(selectedPlot.totalPrice)}
+            </span>
+          </div>
+          <span className="shrink-0 text-xs font-semibold text-[#9cb9d2]">
+            Details ↓
+          </span>
+        </button>
+      )}
+
+      {/* Single Floating WhatsApp Button (Wikimedia Public Domain SVG) */}
       <a
         href={buildWhatsAppUrl(
           PROJECT_INFO.whatsappNumber,
@@ -1184,9 +1126,9 @@ export function App() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WhatsApp"
-        className="fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-lg ring-1 ring-stone-200/80 transition hover:scale-105 sm:right-5 sm:bottom-5 sm:h-14 sm:w-14"
+        className="fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-[0_10px_30px_-8px_rgba(17,19,21,0.3)] ring-1 ring-black/6 transition hover:scale-105 sm:right-5 sm:bottom-5 sm:h-13 sm:w-13"
       >
-        <WhatsAppIcon className="h-10 w-10 sm:h-12 sm:w-12" />
+        <WhatsAppIcon className="h-10 w-10 sm:h-11 sm:w-11" />
       </a>
 
       {/* Modals */}
@@ -1208,7 +1150,7 @@ export function App() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#131e19] px-4 py-2 text-xs font-semibold text-white shadow-lg">
+        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#111315] px-4 py-2 text-xs font-semibold text-white shadow-lg">
           {toast}
         </div>
       )}
